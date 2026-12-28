@@ -20,6 +20,7 @@ _configure_utf8_stdio()
 
 from humlit.cli._common import SessionDataError, __version__, _output  # noqa: E402
 from humlit.cli.registry import COMMANDS  # noqa: E402
+from humlit.core.ledger import LedgerError  # noqa: E402
 
 
 def _detect_command(argv) -> str | None:
@@ -47,8 +48,9 @@ def main(*, prog: str = "humlit") -> None:
         args = parser.parse_args()
         try:
             args.func(args)
-        except SessionDataError as exc:
-            _output(exc.as_dict())
+        except (SessionDataError, LedgerError) as exc:
+            err = exc.as_dict() if isinstance(exc, SessionDataError) else {"status": "error", "code": exc.code, "message": exc.message, **({"backup_path": exc.backup_path} if exc.backup_path else {})}
+            _output(err)
         return
 
     # No command / --help / unknown command: register every command.
@@ -60,8 +62,9 @@ def main(*, prog: str = "humlit") -> None:
         return
     try:
         args.func(args)
-    except SessionDataError as exc:
-        _output(exc.as_dict())
+    except (SessionDataError, LedgerError) as exc:
+        err = exc.as_dict() if isinstance(exc, SessionDataError) else {"status": "error", "code": exc.code, "message": exc.message, **({"backup_path": exc.backup_path} if exc.backup_path else {})}
+        _output(err)
 
 
 if __name__ == "__main__":

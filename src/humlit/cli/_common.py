@@ -20,7 +20,8 @@ CITATION_STYLE_CHOICES = [
     "chinese-econ", "econ",
     "apa", "mla", "chicago", "footnote",
 ]
-SESSION_SCHEMA_VERSION = 1
+SESSION_SCHEMA_VERSION = 2
+SUPPORTED_SESSION_VERSIONS = (1, 2)
 
 
 class SessionDataError(RuntimeError):
@@ -84,17 +85,17 @@ def _enhance_error(error_dict: Dict[str, Any], context: Optional[Dict[str, Any]]
 
     elif code == "DRIVER_MISSING":
         enhanced["recovery"] = {
-            "auto_recoverable": True,
+            "auto_recoverable": False,
             "steps": [
                 {
-                    "action": "auto_download_driver",
+                    "action": "check_environment",
                     "command": "check --fix",
-                    "description": "自动下载浏览器驱动（需要网络连接）"
+                    "description": "查看浏览器驱动与依赖安装建议（只读，不自动下载）"
                 }
             ],
-            "agent_instruction": "执行 check --fix 自动下载驱动"
+            "agent_instruction": "运行 check --fix 获取只读诊断建议"
         }
-        enhanced["user_guidance"] = "需要网络连接以下载浏览器驱动"
+        enhanced["user_guidance"] = "缺少匹配的浏览器驱动，请按 check 建议配置"
 
     elif code == "SANDBOX_BLOCKED":
         enhanced["recovery"] = {
@@ -115,19 +116,14 @@ def _enhance_error(error_dict: Dict[str, Any], context: Optional[Dict[str, Any]]
             "auto_recoverable": True,
             "steps": [
                 {
-                    "action": "wait_and_retry",
-                    "command": "sleep 60 && <retry_command>",
-                    "description": "等待 60 秒后重试"
-                },
-                {
                     "action": "switch_source",
                     "command": f"search '{context.get('query', '')}' --source semantic" if context else "search <query> --source semantic",
                     "description": "切换到备用数据源"
                 }
             ],
-            "agent_instruction": "等待后重试，或立即切换到备用数据源"
+            "agent_instruction": "立即切换到备用数据源，或稍后重新触发"
         }
-        enhanced["user_guidance"] = "API 速率限制，请稍后重试"
+        enhanced["user_guidance"] = "API 速率限制，请切换数据源或稍后重试"
 
     elif code == "NO_RESULTS":
         enhanced["recovery"] = {
@@ -152,11 +148,21 @@ def _enhance_error(error_dict: Dict[str, Any], context: Optional[Dict[str, Any]]
 
 
 def _save_session(results: List[Dict[str, Any]], append: bool = False, project: Optional[str] = None):
-    """Atomically save a versioned session; append merges records by stable identity."""
+    """Atomically save a versioned v2 session; append merges records and tracks year conflicts."""
+    from humlit.core.ledger import (
+        canonical_paper_id,
+        read_session_envelope,
+        record_action,
+        write_session_envelope,
+    )
+
     sf = _session_file(project)
     sf.parent.mkdir(parents=True, exist_ok=True)
+    envelope = read_session_envelope(sf, project)
+    paper_meta = dict(envelope.get("paper_meta") or {})
+
     if append:
-        existing = _load_session(project)
+        existing = list(envelope.get("papers") or [])
         merged: Dict[str, Dict[str, Any]] = {}
         anonymous: List[Dict[str, Any]] = []
         for record in [*existing, *results]:
@@ -165,31 +171,26 @@ def _save_session(results: List[Dict[str, Any]], append: bool = False, project: 
                 anonymous.append(dict(record))
                 continue
             if key in merged:
+                old_year = merged[key].get("year")
+                new_year = record.get("year")
+                if old_year and new_year and str(old_year) != str(new_year):
+                    pid = canonical_paper_id(merged[key])
+                    pm = dict(paper_meta.get(pid) or {})
+                    conflicts = list(pm.get("metadata_conflicts") or [])
+                    conflict_entry = {"field": "year", "values": [old_year, new_year]}
+                    if conflict_entry not in conflicts:
+                        conflicts.append(conflict_entry)
+                    pm["metadata_conflicts"] = conflicts
+                    paper_meta[pid] = pm
                 merged[key] = _merge_session_record(merged[key], record)
             else:
                 merged[key] = dict(record)
         results = list(merged.values()) + anonymous
 
-    payload = {
-        "schema_version": SESSION_SCHEMA_VERSION,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "papers": results,
-    }
-    fd, tmp_name = tempfile.mkstemp(
-        prefix=f"{sf.name}.",
-        suffix=".tmp",
-        dir=str(sf.parent),
-    )
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, ensure_ascii=False, indent=2)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, sf)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    envelope["papers"] = results
+    envelope["paper_meta"] = paper_meta
+    record_action(envelope, "save_session", f"{'追加合并' if append else '写入'} {len(results)} 篇文献")
+    write_session_envelope(sf, envelope)
 
 
 def _normalize_doi(value: Any) -> str:
@@ -224,38 +225,24 @@ def _merge_session_record(
 
 
 def _load_session(project: Optional[str] = None) -> List[Dict[str, Any]]:
+    from humlit.core.ledger import LedgerError, read_session_envelope
+
     sf = _session_file(project)
-    if sf.exists():
-        try:
-            raw = json.loads(sf.read_text(encoding="utf-8"))
-            if not isinstance(raw, dict):
-                raise ValueError("session root must be an object")
-            if raw.get("schema_version") != SESSION_SCHEMA_VERSION:
-                raise ValueError(f"unsupported schema_version: {raw.get('schema_version')}")
-            papers = raw.get("papers")
-            if not isinstance(papers, list) or not all(isinstance(item, dict) for item in papers):
-                raise ValueError("session papers must be an array of objects")
-            return papers
-        except SessionDataError:
-            raise
-        except Exception as exc:
-            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            backup = sf.with_name(f"{sf.name}.corrupt-{stamp}.bak")
-            shutil.copy2(sf, backup)
-            raise SessionDataError(
-                "SESSION_CORRUPT",
-                f"会话文件损坏，原文件已备份: {backup}",
-                str(backup),
-            ) from exc
-    return []
+    try:
+        envelope = read_session_envelope(sf, project)
+        return list(envelope.get("papers") or [])
+    except LedgerError as exc:
+        raise SessionDataError(exc.code, exc.message, exc.backup_path) from exc
 
 
 def _output(data: Dict[str, Any]) -> None:
-    print(json.dumps(data, ensure_ascii=False, indent=2))
+    emit(data)
 
 
 def emit(payload: Dict[str, Any]) -> None:
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    from humlit.core.hints import emit_payload
+
+    emit_payload(payload)
 
 
 # ── 跨命令组共享 helper（自 literature.py 逐字搬迁）──

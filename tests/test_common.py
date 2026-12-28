@@ -47,10 +47,40 @@ def test_session_write_is_versioned_and_atomic(monkeypatch, tmp_path):
     _common._save_session(papers)
 
     raw = json.loads((tmp_path / ".humlit" / "session.json").read_text(encoding="utf-8"))
-    assert raw["schema_version"] == 1
+    assert raw["schema_version"] == 2
     assert raw["papers"] == papers
     assert not (tmp_path / ".humlit" / "session.json.tmp").exists()
     assert _common._load_session() == papers
+
+
+def test_legacy_v1_session_reads_without_write_and_backs_up_on_write(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    sf = tmp_path / ".humlit" / "session.json"
+    sf.parent.mkdir()
+    v1 = {"schema_version": 1, "updated_at": "2026-08-01T00:00:00+00:00", "papers": [{"title": "Old", "doi": "10.1/old"}]}
+    sf.write_text(json.dumps(v1), encoding="utf-8")
+
+    # Read must NOT mutate disk or create backup
+    loaded = _common._load_session()
+    assert loaded == v1["papers"]
+    assert json.loads(sf.read_text(encoding="utf-8"))["schema_version"] == 1
+    assert list(sf.parent.glob("session.v1.*.bak")) == []
+
+    # First write backs up v1 and upgrades to v2
+    _common._save_session([{"title": "New", "doi": "10.1/new"}], append=True)
+    assert json.loads(sf.read_text(encoding="utf-8"))["schema_version"] == 2
+    assert len(list(sf.parent.glob("session.v1.*.bak"))) == 1
+
+
+def test_future_schema_version_raises_schema_too_new(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    sf = tmp_path / ".humlit" / "session.json"
+    sf.parent.mkdir()
+    sf.write_text(json.dumps({"schema_version": 99, "papers": []}), encoding="utf-8")
+
+    with pytest.raises(_common.SessionDataError) as exc:
+        _common._load_session()
+    assert exc.value.code == "SESSION_SCHEMA_TOO_NEW"
 
 
 def test_corrupt_session_is_backed_up_and_reported(monkeypatch, tmp_path):

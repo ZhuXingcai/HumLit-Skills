@@ -395,6 +395,10 @@ def cmd_pdf_meta(args):
             if crossref_data:
                 result["crossref"] = crossref_data
 
+        if getattr(args, "quality", False):
+            from humlit.core.ledger_views import inspect_pdf_text_quality
+            result["pdf_quality"] = inspect_pdf_text_quality(filepath)
+
         _output(result)
 
     except Exception as e:
@@ -567,6 +571,7 @@ def add_parser(sub):
     # pdf-meta
     p_pdf = sub.add_parser("pdf-meta", help="从 PDF 提取元数据（标题、DOI 等）")
     p_pdf.add_argument("filepath", help="PDF 文件路径")
+    p_pdf.add_argument("--quality", action="store_true", help="诊断 PDF 文本层比例、乱码率与 OCR 需求")
     p_pdf.set_defaults(func=cmd_pdf_meta)
 
     # write-docx

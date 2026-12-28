@@ -60,6 +60,8 @@ def cmd_auth_cnki(args):
 def cmd_read_detail(args):
     """对会话中的论文批量获取摘要/全文（支持本地 PDF 离线提取、硕博 --toc 与 --section 章节切片）"""
     from humlit.core.cnki import batch_read_detail
+    from humlit.core.ledger import load_run_checkpoint, save_run_checkpoint
+
     papers = _load_session(_session_project(args))
     if not papers:
         _output({"status": "error", "code": "NO_SESSION_DATA",
@@ -71,8 +73,21 @@ def cmd_read_detail(args):
     max_chars = getattr(args, "max_chars", None)
     do_fulltext = bool(args.fulltext or do_toc or do_section)
     indices_raw = getattr(args, "indices", None)
+    retry_ref = getattr(args, "retry_failed", None)
 
-    if indices_raw:
+    if retry_ref:
+        cp = load_run_checkpoint(_session_project(args), str(retry_ref), cmd="read-detail")
+        if not cp or not cp.get("failed"):
+            _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "未找到可重试的 read-detail 失败检查点"})
+            return
+        retry_urls = {str(it.get("url") or "") for it in cp["failed"] if isinstance(it, dict) and it.get("url")}
+        pick_idx = [i for i, p in enumerate(papers) if p.get("url") in retry_urls]
+        if not pick_idx:
+            _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "检查点失败项已不在当前会话中"})
+            return
+        selected = [papers[i] for i in pick_idx]
+        label = f"续跑 {len(selected)} 篇"
+    elif indices_raw:
         pick_idx = _parse_indices(indices_raw, len(papers))
         if not pick_idx:
             _output({"status": "error", "code": "INVALID_INDICES",
@@ -205,7 +220,22 @@ def cmd_read_detail(args):
 
         results.append(entry)
 
-    _output({"status": "success", "count": len(results), "results": results})
+    payload: Dict[str, Any] = {"status": "success", "count": len(results), "results": results}
+    failed_items = [
+        {"url": p.get("url", ""), "title": p.get("title", "")}
+        for p in enriched
+        if p.get("fulltext_error") or (do_fulltext and not p.get("has_fulltext"))
+    ]
+    if failed_items:
+        run_id = save_run_checkpoint(
+            _session_project(args), "read-detail", selected,
+            [p.get("url", "") for p in enriched if not p.get("fulltext_error")],
+            failed_items,
+        )
+        payload["run_id"] = run_id
+        payload["retryable_failed"] = len(failed_items)
+        payload["cmd"] = "read-detail"
+    _output(payload)
 
 
 def add_parser(sub):
@@ -256,5 +286,7 @@ def add_parser(sub):
                         help="按章节标题关键词或 S序号精准切片精读（如 '研究设计,实证分析'）")
     p_read.add_argument("--max-chars", type=int, default=None,
                         help="单篇返回正文最大字符数上限")
+    p_read.add_argument("--retry-failed", nargs="?", const="latest", default=None,
+                        help="续跑指定或最近一次 read-detail 失败检查点")
     p_read.add_argument("--project", help="课题文献库名称")
     p_read.set_defaults(func=cmd_read_detail)

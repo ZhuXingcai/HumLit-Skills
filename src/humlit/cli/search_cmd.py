@@ -557,7 +557,18 @@ def cmd_search(args):
 def cmd_batch_search(args):
     """批量搜索：浏览器只启动一次，循环搜索多个关键词"""
     from humlit.core.cnki import batch_search_cnki
-    keywords = list(args.queries) if args.queries else []
+    from humlit.core.ledger import load_run_checkpoint, save_run_checkpoint
+
+    retry_ref = getattr(args, "retry_failed", None)
+    if retry_ref:
+        cp = load_run_checkpoint(_session_project(args), str(retry_ref), cmd="batch-search")
+        if not cp or not cp.get("failed"):
+            _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "未找到可重试的 batch-search 失败检查点"})
+            return
+        keywords = [str(item.get("query") or item.get("keyword") or "") for item in cp["failed"] if isinstance(item, dict)]
+        keywords = [k for k in keywords if k]
+    else:
+        keywords = list(args.queries) if args.queries else []
 
     if args.query_file:
         qf = Path(args.query_file)
@@ -609,6 +620,19 @@ def cmd_batch_search(args):
 
     if result.get("status") in ("success", "partial") and result.get("results"):
         _save_session(result.get("results") or [], append=args.append, project=_session_project(args))
+
+    if result.get("errors"):
+        failed_entries = [
+            e if isinstance(e, dict) else {"query": str(e)}
+            for e in (result.get("errors") or [])
+        ]
+        succeeded_entries = [r.get("title", "") for r in (result.get("results") or []) if isinstance(r, dict)]
+        run_id = save_run_checkpoint(
+            _session_project(args), "batch-search", keywords, succeeded_entries, failed_entries
+        )
+        result["run_id"] = run_id
+        result["retryable_failed"] = len(failed_entries)
+        result["cmd"] = "batch-search"
 
     if args.export and result.get("results"):
         content = export_papers(result["results"], args.export, args.output)
@@ -785,6 +809,8 @@ def add_parser(sub):
     p_batch.add_argument("--output", help="导出文件路径")
     p_batch.add_argument("--append", action="store_true",
                          help="追加到已有会话结果（而非覆盖）")
+    p_batch.add_argument("--retry-failed", nargs="?", const="latest", default=None,
+                         help="续跑指定或最近一次 batch-search 失败检查点")
     p_batch.add_argument("--project", help="课题文献库名称")
     p_batch.set_defaults(func=cmd_batch_search)
 

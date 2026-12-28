@@ -188,6 +188,8 @@ def cmd_download(args):
     from humlit.core.config import get as cfg_get
 
     target = args.target
+    from humlit.core.cnki import batch_download_cnki
+
     save_dir = args.dir if args.dir != "./papers" else cfg_get("save_dir", "./papers")
 
     if args.doi:
@@ -259,11 +261,20 @@ def cmd_download(args):
 def cmd_batch_download(args):
     """批量下载：浏览器只启动一次，多标签页并行下载"""
     from humlit.core.config import get as cfg_get
-    from humlit.core.cnki import batch_download_cnki
-    urls = list(args.urls) if args.urls else []
-    session_data: List[Dict[str, Any]] = []
+    from humlit.core.ledger import load_run_checkpoint, save_run_checkpoint
 
-    if args.from_session:
+    retry_ref = getattr(args, "retry_failed", None)
+    session_data: List[Dict[str, Any]] = []
+    if retry_ref:
+        cp = load_run_checkpoint(_session_project(args), str(retry_ref), cmd="batch-download")
+        if not cp or not cp.get("failed"):
+            _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "未找到可重试的 batch-download 失败检查点"})
+            return
+        urls = [str(item.get("url") or "") for item in cp["failed"] if isinstance(item, dict) and item.get("url")]
+    else:
+        urls = list(args.urls) if args.urls else []
+
+    if args.from_session and not retry_ref:
         session_data = _load_session(_session_project(args))
         if not session_data:
             _output({"status": "error", "code": "NO_SESSION",
@@ -287,6 +298,8 @@ def cmd_batch_download(args):
             "invalid_urls": invalid_urls[:10],
         })
         return
+
+    from humlit.core.cnki import batch_download_cnki
 
     save_dir = args.dir if args.dir != "./papers" else cfg_get("save_dir", "./papers")
     result = batch_download_cnki(
@@ -319,6 +332,17 @@ def cmd_batch_download(args):
             file_format=args.file_format or "pdf",
             report_output=getattr(args, "report_output", None),
         )
+    if result.get("errors"):
+        failed_items = [e for e in (result.get("errors") or []) if isinstance(e, dict) and e.get("url")]
+        if failed_items:
+            ok_items = [d.get("url", "") for d in (result.get("downloaded") or []) if isinstance(d, dict)]
+            run_id = save_run_checkpoint(
+                _session_project(args), "batch-download", urls, ok_items, failed_items
+            )
+            result["run_id"] = run_id
+            result["retryable_failed"] = len(failed_items)
+            result["cmd"] = "batch-download"
+
     _output(result)
 
 
@@ -347,5 +371,7 @@ def add_parser(sub):
                        default="gbt7714", help="下载清单引用格式")
     p_bdl.add_argument("--report-output", help="下载清单输出路径（默认写入下载目录）")
     p_bdl.add_argument("--no-report", action="store_true", help="不生成下载清单")
+    p_bdl.add_argument("--retry-failed", nargs="?", const="latest", default=None,
+                       help="续跑指定或最近一次 batch-download 失败检查点")
     p_bdl.add_argument("--project", help="课题文献库名称；配合 --from-session 使用")
     p_bdl.set_defaults(func=cmd_batch_download)

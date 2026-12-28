@@ -249,8 +249,8 @@ def cmd_clean_cache(args):
         "stale.json",
         "hint_state.json",
     }
-    _PROTECTED_DIRS = {"projects", "runs"}
-    _CACHE_DIRS = {"cache", "search_cache", "fulltext_cache", "pdf_cache"}
+    _PROTECTED_DIRS = {"projects", "runs", "data"}
+    _CACHE_DIRS = {"cache", "search_cache", "fulltext_cache", "pdf_cache", "tmp"}
 
     for root, dirs, files in os.walk(str(cache_dir)):
         rel_root = Path(root).relative_to(cache_dir)

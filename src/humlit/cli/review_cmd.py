@@ -943,27 +943,53 @@ def cmd_review(args):
 
 
 def cmd_projects(args):
+    from humlit.core.ledger import load_stale
+    from humlit.core.ledger_views import _retryable_run_ids
+
     base = state_path("projects")
     projects = []
     if base.exists():
         for project_dir in sorted(p for p in base.iterdir() if p.is_dir()):
             papers = _load_session(project_dir.name)
-            projects.append({
+            stale_marks = load_stale(project_dir.name)["marks"]
+            open_stale = sum(1 for m in stale_marks if m.get("status") == "open")
+            retryable = _retryable_run_ids(project_dir.name)
+            entry = {
                 "name": project_dir.name,
                 "count": len(papers),
                 "session_file": str(project_dir / "session.json"),
-            })
+            }
+            if open_stale:
+                entry["open_stale_marks"] = open_stale
+            if retryable:
+                entry["retryable_runs"] = len(retryable)
+            projects.append(entry)
     _output({"status": "success", "count": len(projects), "projects": projects})
 
 
 def cmd_library(args):
-    papers = _load_session(_session_project(args))
+    from humlit.cli._library_ext import handle_library_extended
+    from humlit.core.ledger import canonical_paper_id, read_session_envelope
+
+    if handle_library_extended(args):
+        return
+
+    project = _session_project(args)
+    env = read_session_envelope(_session_file(project), project)
+    papers = env["papers"]
     if not papers:
         _output({"status": "error", "code": "NO_SESSION_DATA", "message": "没有可查看的文献，请先执行 search、batch-search 或 import"})
         return
+    status_filter = getattr(args, "status", None)
+    if status_filter:
+        pm_map = env.get("paper_meta") or {}
+        papers = [
+            p for p in papers
+            if (pm_map.get(canonical_paper_id(p)) or {}).get("screen_status", "inbox") == status_filter
+        ]
     limit = args.limit or len(papers)
     rows = [_paper_summary(p, i + 1) for i, p in enumerate(papers[:limit])]
-    _output({"status": "success", "project": _session_project(args), "count": len(papers), "results": rows})
+    _output({"status": "success", "project": project, "count": len(papers), "results": rows})
 
 
 def add_parser(sub):
@@ -972,9 +998,26 @@ def add_parser(sub):
     p_projects.set_defaults(func=cmd_projects)
 
     # library
-    p_library = sub.add_parser("library", help="查看当前或指定课题文献库")
+    p_library = sub.add_parser("library", help="查看当前或指定课题文献库（支持 LOD 0 快照、漏斗筛选、SSOT 与本地 PDF 扫描）")
     p_library.add_argument("--project", help="课题文献库名称")
     p_library.add_argument("--limit", type=int, help="最多显示前 N 篇")
+    p_library.add_argument("--head", action="store_true", help="输出 LOD 0 课题 HEAD 快照（<=500 字零探路总览）")
+    p_library.add_argument("--set-intent", help="刷新课题当前目标（配合 --next-focus）")
+    p_library.add_argument("--next-focus", help="刷新课题下一步焦点")
+    p_library.add_argument("--screen", help="批量筛选文献序号或 paper_id（逗号分隔或区间如 1-3）")
+    p_library.add_argument("--status", choices=["inbox", "included", "excluded"], help="配合 --screen 设置状态或单独用于过滤列表")
+    p_library.add_argument("--reason", help="配合 --screen 记录纳入/排除理由")
+    p_library.add_argument("--add-root", help="登记本地 PDF 根目录")
+    p_library.add_argument("--label", help="配合 --add-root 指定目录标签")
+    p_library.add_argument("--scan-local", action="store_true", help="扫描已登记本地 PDF 目录并诊断文本层质量")
+    p_library.add_argument("--ssot-set", help="设置课题 SSOT 参数（KEY=VALUE）；变更会生成待复核标记")
+    p_library.add_argument("--ssot-show", action="store_true", help="查看课题 SSOT 参数卡与废弃口径黑名单")
+    p_library.add_argument("--deprecate", help="添加废弃口径词条到 SSOT 黑名单")
+    p_library.add_argument("--replace-with", help="配合 --deprecate 记录推荐替代口径")
+    p_library.add_argument("--stale", action="store_true", help="查看 SSOT 变更级联待复核标记")
+    p_library.add_argument("--resolve-stale", help="将指定 stale_mark_id 标记为已复核")
+    p_library.add_argument("--note", help="配合 --resolve-stale 记录复核说明")
+    p_library.add_argument("--conflicts", action="store_true", help="查看多源元数据（如出版年）冲突条目")
     p_library.set_defaults(func=cmd_library)
 
     # review
