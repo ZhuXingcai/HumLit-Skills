@@ -23,7 +23,7 @@ C刊/核心期刊投稿硬性要求、篇幅、摘要、关键词和匿名泄露
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
 | `journal-profile` | 投稿要求模板 / 校验 | `--template` `--validate <file>` `--output` |
-| `journal-check "file"` | 篇幅/摘要/关键词 + 匿名泄露 + 离线收录/预警 | `--profile <file>`（缺省内置默认） `--journal-name <名>` `--raw` |
+| `journal-check "file"` | 篇幅/摘要/关键词 + 匿名泄露（含 .docx OOXML）+ SSOT/预警 | `--profile <file>` `--journal-name <名>` `--check-ssot` `--project` `--raw` |
 
 ## 检查维度
 

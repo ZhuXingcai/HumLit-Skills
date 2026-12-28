@@ -369,11 +369,22 @@ def query_local_zotero(
     collection: str = "",
     data_dir: Optional[str] = None,
     limit: int = 30,
+    list_collections: bool = False,
 ) -> Dict[str, Any]:
     """统一读取本机 Zotero 文献库（优先快照读取 `zotero.sqlite` 以提取完整本地 PDF 路径，回退本地 HTTP API）。"""
     z_dir = Path(data_dir).expanduser() if data_dir else default_zotero_data_dir()
     if z_dir and (z_dir / "zotero.sqlite").is_file():
-        return read_zotero_sqlite(z_dir, query=query, collection=collection, limit=limit)
+        res = read_zotero_sqlite(z_dir, query=query, collection=collection, limit=limit)
+        if list_collections and res.get("status") == "success":
+            cols = res.get("collections") or []
+            return {
+                "status": "success",
+                "backend": res.get("backend", "sqlite"),
+                "data_dir": str(z_dir),
+                "count": len(cols),
+                "collections": cols,
+            }
+        return res
 
     if _probe_local_http_api():
         params = {"limit": min(max(limit, 1), 100), "format": "json"}

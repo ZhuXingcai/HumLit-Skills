@@ -28,7 +28,7 @@
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
 | `export` | 导出文献列表 | `--format` `--indices` `--output` `--raw` `--project` |
-| `cite` | 生成引用与正文角标重排 | `--style` `--indices` `--from-file` `--rewrite-output` `--bibtex-output` `--in-text` `--no-enrich` `--raw` `--project` |
+| `cite` | 生成引用、角标重排与离线四向守恒/撤稿核查 | `--style` `--indices` `--from-file` `--audit` `--check-fidelity` `--retraction-csv` `--rewrite-output` `--bibtex-output` `--in-text` `--no-enrich` `--raw` `--project` |
 | `import "file"` | 导入知网导出的题录文件 | NoteExpress/Refworks/BibTeX `--append` `--project` |
 | `zotero [query]` | 只读快照读取本机 Zotero（绝不写回、不锁库） | `--collection` `--data-dir` `--list-collections` `--save` `--append` `--project` |
 

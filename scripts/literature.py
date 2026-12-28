@@ -1,5 +1,5 @@
 """
-literature.py - HumLit Skills backward-compatible CLI shim (v2.0.0a1)
+literature.py - HumLit Skills backward-compatible CLI shim (v2.0.0b1)
 
 Delegates to `humlit.main:main` under `src/humlit/`.
 """

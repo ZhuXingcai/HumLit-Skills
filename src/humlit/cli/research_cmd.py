@@ -5,6 +5,41 @@ from humlit.cli._common import _output
 
 def cmd_data_table(args):
     """实证/实验数据确定性制表（纯标准库计算，绝不捏造任何数值）。"""
+    if getattr(args, "type", "auto") == "survey-qc":
+        from pathlib import Path
+        from humlit.core.research_tools import _load_tabular_input
+        from humlit.core.survey_qc import run_survey_qc
+
+        fp = Path(args.filepath)
+        if not fp.is_file():
+            _output({"status": "error", "code": "FILE_NOT_FOUND", "message": f"数据文件不存在: {fp}"})
+            return
+        kind, loaded = _load_tabular_input(fp)
+        if kind != "rows" or not isinstance(loaded, list):
+            _output({"status": "error", "code": "INVALID_SURVEY_INPUT", "message": "survey-qc 仅支持行式表格输入（CSV/TSV/JSON 数组）"})
+            return
+        rows = loaded
+        cols = [c.strip() for c in str(getattr(args, "columns", "") or "").split(",") if c.strip()] or None
+        res = run_survey_qc(
+            rows,
+            scale_cols=cols,
+            attention_col=getattr(args, "attention_col", None),
+            attention_val=getattr(args, "attention_val", None),
+            group_col=getattr(args, "group_col", None),
+            max_run_threshold=int(getattr(args, "max_run_threshold", 8) or 8),
+        )
+        out_path = getattr(args, "output", None)
+        if out_path and res.get("status") == "success":
+            op = Path(out_path)
+            op.parent.mkdir(parents=True, exist_ok=True)
+            op.write_text(res["markdown"] + "\n", encoding="utf-8")
+            res["output_file"] = str(op)
+        if getattr(args, "raw", False) and res.get("status") == "success":
+            print(res["markdown"])
+        else:
+            _output(res)
+        return
+
     from humlit.core.research_tools import cmd_data_table as _run_data_table
 
     _run_data_table(args, output_fn=_output)
@@ -25,10 +60,14 @@ def add_parser(sub):
     p_dt.add_argument("filepath", help="输入数据文件路径（.csv / .tsv / .json）")
     p_dt.add_argument(
         "--type", "--mode", dest="type",
-        choices=["auto", "summary", "corr", "regression", "comparison"],
+        choices=["auto", "summary", "corr", "regression", "comparison", "survey-qc"],
         default="auto",
-        help="表格类型: auto/summary/corr/regression/comparison",
+        help="表格类型: auto/summary/corr/regression/comparison/survey-qc",
     )
+    p_dt.add_argument("--attention-col", default=None, help="配合 survey-qc：注意力检测题列名")
+    p_dt.add_argument("--attention-val", default=None, help="配合 survey-qc：注意力检测题正确答案")
+    p_dt.add_argument("--group-col", default=None, help="配合 survey-qc：分组均衡检查列名")
+    p_dt.add_argument("--max-run-threshold", type=int, default=8, help="配合 survey-qc：直线作答连续同值阈值（默认 8）")
     p_dt.add_argument("--columns", help="指定参与计算的列名（逗号分隔）")
     p_dt.add_argument("--digits", type=int, default=None, help="保留小数位数")
     p_dt.add_argument("--lang", choices=["zh", "en"], default="zh", help="表头与表注语言（zh/en）")

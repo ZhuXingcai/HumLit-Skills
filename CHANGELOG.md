@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0b1
+
+Milestone M2 (`docs/adr/0002-v2-multihost-thin-harness.md`, zero new top-level commands, stays at 42):
+
+- **Thin Harness Core (M2.1)**:
+  - Added `src/humlit/core/ledger.py`, `ledger_views.py`, and `hints.py`: Record System v2 (`session.json` v2 reading `{1,2}` with copy-on-write backup `session.v1.<ts>.bak` and `SESSION_SCHEMA_TOO_NEW` guard), `ssot.json` + cascade `stale.json`, `runs/<run_id>.json` checkpoints, LOD 0 `library --head`, throttled trailing `next_hints` (`<=3`, edge-flip, `auto|envelope|stderr|none`), and opt-in `HUMLIT_MAX_STDOUT_BYTES` overflow spill to `.humlit/tmp/`.
+  - Extended `library` (`--head`, `--set-intent`, `--screen`, `--status`, `--add-root`, `--scan-local`, `--ssot-set`, `--deprecate`, `--stale`, `--resolve-stale`, `--conflicts`), `batch-search`/`batch-download`/`read-detail` (`--retry-failed`), `pdf-meta --quality`, and `clean-cache` protecting `.humlit/data/` while cleaning `.humlit/tmp/`.
+- **Delivery, Blind-Review & Native Word Comments (M2.2)**:
+  - Added `src/humlit/core/ooxml_audit.py`, `ooxml_sanitize.py`, and `pdf_audit.py`: threaded `comments.xml` + `commentsExtended.xml` anchor extraction (`read-paper --comments-json`, single-file `rebuttal --from-docx-comments`), `field_depth` Zotero/EndNote/NoteExpress field protection in `patch-docx` (with `--unlink-fields` override), non-destructive `format-apply --strip-metadata` with Zero-Leak post-scan, `format-check --render-pdf --check-ssot`, and `journal-check --check-ssot` + OOXML leak merging.
+- **Citation Conservation, Retractions & Survey QC (M2.3–M2.4)**:
+  - Added `src/humlit/core/retractions.py` (offline Retraction Watch CC0 CSV with `Reinstatement` override) and `src/humlit/core/citation_audit.py` (`cite --from-file --audit [--check-fidelity] [--retraction-csv]`, offline without requiring a session).
+  - Added `src/humlit/core/survey_qc.py` (`data-table --type survey-qc` straightlining, attention check, group balance, Cronbach's alpha/CITC with explicit R/Mplus boundary note).
+  - Expanded `scripts/smoke_test.py --mode offline` from 5 to 8 end-to-end chains.
+
 ## 2.0.0a1
 
 Milestone M1 of the `v2.0` architecture refactor (`docs/adr/0002-v2-multihost-thin-harness.md`):

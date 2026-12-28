@@ -25,7 +25,7 @@
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
 | `projects` | 列出课题文献库 | |
-| `library` | 查看当前/指定课题文献库 | `--project` `--limit` |
+| `library` | 查看或管理课题文献库（LOD 0/筛选/SSOT/本地 PDF） | `--project` `--limit` `--head` `--set-intent` `--next-focus` `--screen` `--status` `--reason` `--add-root` `--label` `--scan-local` `--ssot-set` `--ssot-show` `--deprecate` `--replace-with` `--stale` `--resolve-stale` `--note` `--conflicts` |
 | `write` | 基于文献库生成大纲/有边界初稿/单节脚手架 | `--project` `--topic` `--limit` `--mode outline/draft/section` `--section` `--format markdown/docx` `--output` `--with-citations` `--citation-style` `--validate` `--raw` |
 | `validate` | 检查证据编号与词项重叠，不做语义蕴含判定 | `--project` `--topic` `--limit` `--file` |
 | `topics` | 基于当前语料覆盖生成待验证选题假设 | `--project` `--topic` `--limit` |

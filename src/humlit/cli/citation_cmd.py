@@ -186,6 +186,27 @@ def cmd_export(args):
 
 
 def cmd_cite(args):
+    if bool(getattr(args, "audit", False)):
+        from_file = getattr(args, "from_file", None)
+        if not from_file:
+            _output({"status": "error", "code": "MISSING_FROM_FILE", "message": "--audit 模式必须指定 --from-file <文稿路径>"})
+            return
+        fp = Path(from_file)
+        if not fp.exists():
+            _output({"status": "error", "code": "FILE_NOT_FOUND", "message": f"文件不存在: {from_file}"})
+            return
+        from humlit.core.citation_audit import audit_manuscript_citations
+        session_papers = _load_session(_session_project(args))
+        rw_csv = Path(args.retraction_csv) if getattr(args, "retraction_csv", None) else None
+        report = audit_manuscript_citations(
+            fp,
+            session_papers=session_papers,
+            check_fidelity=bool(getattr(args, "check_fidelity", False)),
+            retraction_csv=rw_csv,
+        )
+        _output(report)
+        return
+
     papers = _load_session(_session_project(args))
     if not papers:
         _output({"status": "error", "code": "NO_SESSION_DATA", "message": "没有可格式化的数据，请先执行 search、batch-search、import 或 zotero"})
@@ -344,6 +365,9 @@ def add_parser(sub):
     p_cite.add_argument("--keep-numbers", action="store_true", help="保留原文献库序号而非从 [1] 重排")
     p_cite.add_argument("--in-text", action="store_true", help="同时生成文内引文（叙述式与括号式）")
     p_cite.add_argument("--no-enrich", action="store_true", help="跳过自动联网补全缺页码")
+    p_cite.add_argument("--audit", action="store_true", help="纯离线四向引文守恒与撤稿核查（配合 --from-file，无需会话）")
+    p_cite.add_argument("--check-fidelity", action="store_true", help="配合 --audit 生成正文引句↔本地 PDF 命中页忠实度核查底稿")
+    p_cite.add_argument("--retraction-csv", default=None, help="可选：Retraction Watch CSV 路径（默认探测 .humlit/data/retraction_watch.csv）")
     p_cite.add_argument("--raw", action="store_true", help="输出纯文本而非 JSON")
     p_cite.add_argument("--project", help="课题文献库名称")
     p_cite.set_defaults(func=cmd_cite)

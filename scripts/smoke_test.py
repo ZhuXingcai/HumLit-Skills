@@ -422,12 +422,109 @@ def _workflow_routing(workdir: Path) -> Dict[str, Any]:
     }
 
 
+def _zotero_and_ledger(workdir: Path) -> Dict[str, Any]:
+    import sqlite3
+    zdir = workdir / "zotero_smoke"
+    zdir.mkdir(exist_ok=True)
+    db = zdir / "zotero.sqlite"
+    conn = sqlite3.connect(str(db))
+    conn.executescript("""
+        CREATE TABLE itemTypes (itemTypeID INTEGER PRIMARY KEY, typeName TEXT);
+        INSERT INTO itemTypes VALUES (1, 'journalArticle');
+        CREATE TABLE items (itemID INTEGER PRIMARY KEY, key TEXT, itemTypeID INTEGER, dateModified TEXT);
+        INSERT INTO items VALUES (1, 'ZSMOKE1', 1, '2026-12-01');
+        CREATE TABLE deletedItems (itemID INTEGER PRIMARY KEY);
+        CREATE TABLE collections (collectionID INTEGER PRIMARY KEY, collectionName TEXT);
+        CREATE TABLE collectionItems (collectionID INTEGER, itemID INTEGER);
+        CREATE TABLE fields (fieldID INTEGER PRIMARY KEY, fieldName TEXT);
+        INSERT INTO fields VALUES (1, 'title'), (2, 'date');
+        CREATE TABLE itemDataValues (valueID INTEGER PRIMARY KEY, value TEXT);
+        INSERT INTO itemDataValues VALUES (1, 'Smoke Zotero Paper'), (2, '2026');
+        CREATE TABLE itemData (itemID INTEGER, fieldID INTEGER, valueID INTEGER);
+        INSERT INTO itemData VALUES (1, 1, 1), (1, 2, 2);
+        CREATE TABLE creators (creatorID INTEGER PRIMARY KEY, firstName TEXT, lastName TEXT, fieldMode INTEGER);
+        CREATE TABLE itemCreators (itemID INTEGER, creatorID INTEGER, orderIndex INTEGER);
+        CREATE TABLE tags (tagID INTEGER PRIMARY KEY, name TEXT);
+        CREATE TABLE itemTags (itemID INTEGER, tagID INTEGER);
+        CREATE TABLE itemAttachments (itemID INTEGER, parentItemID INTEGER, path TEXT, contentType TEXT);
+    """)
+    conn.commit()
+    conn.close()
+    _run_cli(workdir, "zotero", "--data-dir", str(zdir), "--save", "--project", "smoke_z")
+    _run_cli(workdir, "library", "--project", "smoke_z", "--screen", "1", "--status", "included")
+    _run_cli(workdir, "library", "--project", "smoke_z", "--ssot-set", "sample_n=500")
+    _run_cli(workdir, "library", "--project", "smoke_z", "--ssot-set", "sample_n=480")
+    head = _run_cli(workdir, "library", "--project", "smoke_z", "--head")
+    if head["funnel"]["included"] != 1 or head["health"]["open_stale_marks"] != 1:
+        raise SmokeFailure("zotero_and_ledger head mismatch")
+    return {"included": head["funnel"]["included"], "open_stale_marks": head["health"]["open_stale_marks"]}
+
+
+def _ooxml_comments_and_blind_pack(workdir: Path) -> Dict[str, Any]:
+    import zipfile
+    from docx import Document
+    doc_path = workdir / "smoke_annotated.docx"
+    doc = Document()
+    doc.add_paragraph("Body claim needing check.")
+    doc.save(str(doc_path))
+    tmp = workdir / "smoke_annotated.tmp.docx"
+    cxml = (
+        '<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">'
+        '<w:comment w:id="1" w:author="Advisor"><w:p w14:paraId="11111111"><w:r><w:t>Clarify sample.</w:t></w:r></w:p></w:comment>'
+        '</w:comments>'
+    ).encode("utf-8")
+    core = (
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>Smoke Author</dc:creator></cp:coreProperties>'
+    ).encode("utf-8")
+    with zipfile.ZipFile(doc_path, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            zout.writestr(info, core if info.filename == "docProps/core.xml" else zin.read(info.filename))
+        zout.writestr("word/comments.xml", cxml)
+    doc_path.write_bytes(tmp.read_bytes())
+    tmp.unlink(missing_ok=True)
+    comments = _run_cli(workdir, "read-paper", str(doc_path), "--comments-json")
+    reb = _run_cli(workdir, "rebuttal", str(doc_path), "--from-docx-comments")
+    blind_out = workdir / "smoke_blind.docx"
+    san = _run_cli(workdir, "format-apply", str(doc_path), "--strip-metadata", "--output", str(blind_out))
+    if comments["thread_count"] < 1 or reb["comment_count"] < 1 or not san["zero_leak_passed"]:
+        raise SmokeFailure("ooxml_comments_and_blind_pack check failed")
+    return {"threads": comments["thread_count"], "zero_leak_passed": san["zero_leak_passed"]}
+
+
+def _citation_audit_and_survey_qc(workdir: Path) -> Dict[str, Any]:
+    rw = workdir / "smoke_rw.csv"
+    rw.write_text(
+        "Record ID,OriginalPaperDOI,RetractionNature,RetractionDate,Reason,RetractionDOI,Title,Journal\n"
+        "1,10.1000/bad,Retraction,2025-01-01,+Error,,Bad,J\n",
+        encoding="utf-8",
+    )
+    draft = workdir / "smoke_draft.md"
+    draft.write_text(
+        "Claim [1] and later [3].\n\n## References\n\n[1] Bad. 2024. https://doi.org/10.1000/bad\n",
+        encoding="utf-8",
+    )
+    audit = _run_cli(workdir, "cite", "--from-file", str(draft), "--audit", "--retraction-csv", str(rw))
+    csv_fp = workdir / "smoke_survey.csv"
+    csv_fp.write_text("q1,q2,q3\n5,4,5\n1,2,1\n4,5,4\n2,1,2\n", encoding="utf-8")
+    qc = _run_cli(workdir, "data-table", str(csv_fp), "--type", "survey-qc", "--max-run-threshold", "5")
+    if 2 not in audit["conservation"]["gaps"] or len(audit["retractions"]["retracted_hits"]) != 1:
+        raise SmokeFailure("citation_audit did not detect gap/retraction")
+    if qc["reliability"]["cronbach_alpha"] is None:
+        raise SmokeFailure("survey-qc did not compute alpha")
+    return {"gaps": audit["conservation"]["gaps"], "alpha": qc["reliability"]["cronbach_alpha"]}
+
+
 OFFLINE_CHECKS = {
     "research_library": _research_library,
     "document_io": _document_io,
     "format_and_review": _format_and_review,
     "humanities_tools": _humanities_tools,
     "workflow_routing": _workflow_routing,
+    "zotero_and_ledger": _zotero_and_ledger,
+    "ooxml_comments_and_blind_pack": _ooxml_comments_and_blind_pack,
+    "citation_audit_and_survey_qc": _citation_audit_and_survey_qc,
 }
 
 

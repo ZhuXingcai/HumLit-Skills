@@ -18,7 +18,7 @@ compatibility: >-
   WebDriver, and lawful institutional access.
 metadata:
   author: "ZhuXingcai"
-  version: "2.0.0a1"
+  version: "2.0.0b1"
   repository: "https://github.com/ZhuXingcai/HumLit-Skills"
 ---
 

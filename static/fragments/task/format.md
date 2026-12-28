@@ -23,8 +23,8 @@
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
 | `format-profile` | profile 模板/校验 | `--template` `--validate p.json` `--output` |
-| `format-check "file"` | 格式检测，输出问题清单 | `--profile`（必填） |
-| `format-apply "file"` | 套用格式产出 .docx | `--profile`（必填） `--output` |
+| `format-check "file"` | 格式、渲染 PDF 孤页/目录与 SSOT 黑名单检测 | `--profile` `--render-pdf` `--check-ssot` `--project` |
+| `format-apply "file"` | 套用格式或执行非破坏盲审元数据脱敏产出 .docx | `--profile` `--strip-metadata` `--output` |
 
 ## profile 字段（Agent 据用户要求填）
 

@@ -29,12 +29,12 @@
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `read-paper "file"` | 读取论文（.docx/.txt/.md/.tex/.pdf）及目录切片 | `--numbered` `--toc` `--section` `--max-chars` `--output` `--raw` |
-| `pdf-meta "file.pdf"` | 从 PDF 提取元数据（标题、DOI 等） | |
+| `read-paper "file"` | 读取论文（.docx/.txt/.md/.tex/.pdf）、切片与原生批注线程 | `--numbered` `--toc` `--section` `--max-chars` `--comments-json` `--output` `--raw` |
+| `pdf-meta "file.pdf"` | 从 PDF 提取元数据（标题、DOI 等）及文本层质量诊断 | `--quality` |
 | `write-docx "file.md"` | Markdown → 学术格式 Word | `--output` |
-| `patch-docx "file.docx"` | 在原 .docx 上打补丁（插入引用/脚注） | `--patch` `--output` |
-| `data-table "file"` | CSV/TSV/JSON → 三线统计/相关/回归/对比表 | `--type` `--columns` `--format` `-o` `--raw` |
-| `rebuttal "file"` | 拆解审稿意见并生成回复函与补丁模板 | `--manuscript` `--format` `-o` `--init-patch` `--raw` |
+| `patch-docx "file.docx"` | 在原 .docx 上打补丁（默认保护动态引文域） | `--patch` `--output` `--unlink-fields` |
+| `data-table "file"` | CSV/TSV/JSON → 三线表/相关/回归/对比/问卷质控 | `--type`（含 `survey-qc`） `--columns` `--attention-col` `--attention-val` `--group-col` `--max-run-threshold` `--format` `-o` `--raw` |
+| `rebuttal "file"` | 拆解审稿意见或 Word 原生批注并生成回复函与补丁模板 | `--manuscript` `--from-docx-comments` `--format` `-o` `--init-patch` `--raw` |
 
 ## 要点
 

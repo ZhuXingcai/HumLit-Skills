@@ -163,3 +163,14 @@ issues[] 中常见 code（非脚本故障）：
 | `FILE_NOT_FOUND` | --library 文件不存在 | 检查路径 |
 
 `theory-catalog`/`theory-match` 即使零命中仍 `status:success`（结果在 `theories`/`matches`）。匹配得分仅关键词重叠，**不代表理论适配度**；理论选择是学术判断，由研究者/Agent 据原典与本领域文献决定。
+
+## M2 账本、盲审脱敏与引文审计新增码
+
+| code | 含义与应对 |
+|------|------|
+| `SESSION_SCHEMA_TOO_NEW` | `session.json` 版本高于当前程序支持上限；请升级 `humlit-skills` |
+| `PROFILE_REQUIRED` | `format-check`/`format-apply` 未传 `--profile` 且未启用 `--render-pdf`/`--check-ssot`/`--strip-metadata` |
+| `FIELD_PROTECTED` | `patch-docx` 命中 Zotero/EndNote/NoteExpress 动态域默认跳过；如需强改加 `--unlink-fields` |
+| `NO_RETRYABLE_RUN` | 未找到可续跑的检查点（`runs/<run_id>.json`）；直接重跑原命令 |
+| `SAME_INPUT_OUTPUT` | 盲审脱敏拒绝原地覆盖原稿；请指定新 `--output` |
+| `MISSING_FROM_FILE` | `cite --audit` 缺少 `--from-file <文稿路径>` |
