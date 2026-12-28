@@ -84,28 +84,65 @@ def _resolve_profile(profile_path: str):
 
 
 def cmd_format_check(args):
-    """格式 linter：对照 profile 输出问题清单。"""
+    """格式 linter：对照 profile / 渲染 PDF / SSOT 黑名单输出问题清单。"""
     from humlit.core.thesis_format import check as C
 
-    profile, err = _resolve_profile(args.profile)
-    if err:
-        _output(err); return
-    model, err = _load_model(args.filepath)
-    if err:
-        _output(err); return
+    profile_arg = getattr(args, "profile", None)
+    render_pdf = getattr(args, "render_pdf", None)
+    check_ssot = bool(getattr(args, "check_ssot", False))
+    project = getattr(args, "project", None)
 
-    report = C.check_format(model, profile)
-    _output({"status": "success", "profile": profile.get("name"),
-             "file": args.filepath, **report})
+    if not profile_arg and not render_pdf and not check_ssot:
+        _output({"status": "error", "code": "PROFILE_REQUIRED", "message": "请提供 --profile，或指定 --render-pdf / --check-ssot"})
+        return
+
+    out: dict = {"status": "success", "file": args.filepath}
+    if profile_arg:
+        profile, err = _resolve_profile(profile_arg)
+        if err:
+            _output(err); return
+        model, err = _load_model(args.filepath)
+        if err:
+            _output(err); return
+        report = C.check_format(model, profile)
+        out.update({"profile": profile.get("name"), **report})
+
+    if render_pdf:
+        from humlit.core.pdf_audit import audit_rendered_pdf
+        pdf_report = audit_rendered_pdf(Path(render_pdf))
+        out["pdf_audit"] = pdf_report
+
+    if check_ssot:
+        from humlit.core.ooxml_audit import check_text_against_ssot
+        fp = Path(args.filepath)
+        text = ""
+        if fp.is_file():
+            if fp.suffix.lower() == ".docx":
+                try:
+                    from docx import Document
+                    text = "\n".join(p.text for p in Document(str(fp)).paragraphs)
+                except Exception:
+                    text = ""
+            else:
+                text = fp.read_text(encoding="utf-8", errors="ignore")
+        ssot_res = check_text_against_ssot(text, project=project)
+        out["ssot_check"] = ssot_res
+        out["deprecated_term_hits"] = ssot_res["deprecated_term_hits"]
+        if project:
+            out["project"] = project
+
+    _output(out)
 
 
 def cmd_format_apply(args):
-    """套用 profile：.docx 原地重排 / .md 生成合规 .docx。"""
+    """套用 profile 或执行非破坏盲审元数据脱敏（.docx -> 新副本）。"""
     from humlit.core.thesis_format import apply as A
 
-    profile, err = _resolve_profile(args.profile)
-    if err:
-        _output(err); return
+    profile_arg = getattr(args, "profile", None)
+    strip_meta = bool(getattr(args, "strip_metadata", False))
+    if not profile_arg and not strip_meta:
+        _output({"status": "error", "code": "PROFILE_REQUIRED", "message": "请提供 --profile 或指定 --strip-metadata"})
+        return
 
     path = Path(args.filepath)
     if not path.exists():
@@ -113,10 +150,23 @@ def cmd_format_apply(args):
         return
 
     suffix = path.suffix.lower()
-    out = args.output or str(path.with_name(path.stem + "_formatted.docx"))
+    default_suffix = "_blind.docx" if (strip_meta and not profile_arg) else "_formatted.docx"
+    out = args.output or str(path.with_name(path.stem + default_suffix))
+
+    if strip_meta and not profile_arg:
+        if suffix != ".docx":
+            _output({"status": "error", "code": "UNSUPPORTED_FORMAT", "message": "--strip-metadata 仅支持 .docx 文件"})
+            return
+        from humlit.core.ooxml_sanitize import sanitize_docx_for_blind_review
+        _output(sanitize_docx_for_blind_review(path, Path(out)))
+        return
+
+    profile, err = _resolve_profile(profile_arg)
+    if err:
+        _output(err); return
 
     if suffix == ".docx":
-        _output(A.apply_to_docx(str(path), profile, out))
+        res = A.apply_to_docx(str(path), profile, out)
     elif suffix in (".md", ".markdown", ".txt"):
         text = None
         for enc in ("utf-8", "utf-8-sig", "gbk", "gb2312", "gb18030"):
@@ -127,9 +177,24 @@ def cmd_format_apply(args):
         if text is None:
             _output({"status": "error", "code": "ENCODING_ERROR", "message": "无法识别文件编码"})
             return
-        _output(A.apply_from_markdown(text, profile, out))
+        res = A.apply_from_markdown(text, profile, out)
     else:
         _output({"status": "error", "code": "UNSUPPORTED_FORMAT", "message": f"不支持的格式: {suffix}"})
+        return
+
+    if strip_meta and res.get("status") == "success":
+        import tempfile
+        from humlit.core.ooxml_sanitize import sanitize_docx_for_blind_review
+        out_path = Path(out)
+        with tempfile.NamedTemporaryFile(suffix=".docx", dir=str(out_path.parent), delete=False) as tf:
+            tmp_copy = Path(tf.name)
+        tmp_copy.write_bytes(out_path.read_bytes())
+        try:
+            san = sanitize_docx_for_blind_review(tmp_copy, out_path)
+            res["blind_sanitize"] = {k: san[k] for k in ("zero_leak_passed", "remaining_leaks", "sanitized_actions") if k in san}
+        finally:
+            tmp_copy.unlink(missing_ok=True)
+    _output(res)
 
 
 def add_parser(sub):
@@ -141,16 +206,20 @@ def add_parser(sub):
     p_prof.set_defaults(func=cmd_format_profile)
 
     # format-check
-    p_chk = sub.add_parser("format-check", help="检测论文是否符合 profile 格式规范")
+    p_chk = sub.add_parser("format-check", help="检测论文是否符合 profile 格式规范、渲染 PDF 与 SSOT 黑名单")
     p_chk.add_argument("filepath", help="论文文件（.docx/.md）")
-    p_chk.add_argument("--profile", required=True, help="格式规范 profile JSON")
+    p_chk.add_argument("--profile", required=False, default=None, help="格式规范 profile JSON（仅跑 --render-pdf/--check-ssot 时可省略）")
+    p_chk.add_argument("--render-pdf", default=None, help="可选：导出的渲染 PDF 路径，检测孤页/目录偏移/越界/孤行标题/元数据泄露")
+    p_chk.add_argument("--check-ssot", action="store_true", help="对照课题 ssot.json 检查废弃口径命中")
+    p_chk.add_argument("--project", default=None, help="配合 --check-ssot 指定课题名")
     p_chk.add_argument("--raw", action="store_true", help="输出纯 JSON")
     p_chk.set_defaults(func=cmd_format_check)
 
     # format-apply
-    p_app = sub.add_parser("format-apply", help="按 profile 套用格式产出合规 .docx")
+    p_app = sub.add_parser("format-apply", help="按 profile 套用格式或执行盲审元数据脱敏产出合规 .docx")
     p_app.add_argument("filepath", help="论文文件（.docx 原地重排 / .md 生成）")
-    p_app.add_argument("--profile", required=True, help="格式规范 profile JSON")
-    p_app.add_argument("--output", help="输出 .docx 路径（默认 原名_formatted.docx）")
+    p_app.add_argument("--profile", required=False, default=None, help="格式规范 profile JSON（仅跑 --strip-metadata 时可省略）")
+    p_app.add_argument("--strip-metadata", action="store_true", help="产出盲审脱敏副本（清零属性/批注/修订/路径/图片原名并复扫零泄露）")
+    p_app.add_argument("--output", help="输出 .docx 路径（默认 原名_formatted.docx 或 _blind.docx）")
     p_app.add_argument("--only", help="仅套用指定维度，逗号分隔（预留）")
     p_app.set_defaults(func=cmd_format_apply)

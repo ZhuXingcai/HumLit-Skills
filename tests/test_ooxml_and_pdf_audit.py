@@ -1,0 +1,235 @@
+import json
+import sys
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from docx import Document  # noqa: E402
+from humlit.cli import docx_cmd, format_cmd, journal_cmd, research_cmd  # noqa: E402
+from humlit.core import ledger, ooxml_audit, ooxml_sanitize, pdf_audit  # noqa: E402
+
+
+def _build_annotated_leaky_docx(path: Path) -> None:
+    """Create a synthetic .docx with threaded comments, Zotero field, metadata, tracked del, path, and suspicious image name."""
+    doc = Document()
+    doc.add_paragraph("Target sentence for comment anchor and old term.")
+    doc.save(str(path))
+
+    document_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+  <w:body>
+    <w:p>
+      <w:commentRangeStart w:id="1"/>
+      <w:r><w:t>Claim needing revision</w:t></w:r>
+      <w:commentRangeEnd w:id="1"/>
+      <w:r><w:commentReference w:id="1"/></w:r>
+      <w:del w:id="2" w:author="Alice"><w:r><w:delText>deleted secret</w:delText></w:r></w:del>
+      <w:ins w:id="3" w:author="Alice"><w:r><w:t> accepted text</w:t></w:r></w:ins>
+    </w:p>
+    <w:p>
+      <w:r><w:t>See </w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> ADDIN ZOTERO_ITEM CSL_CITATION {"id":1} </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+      <w:r><w:t>(Smith, 2020)</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      <w:r><w:t> old_sample_500 C:\\Users\\FakeName\\draft.docx</w:t></w:r>
+      <w:drawing><wp:inline><wp:docPr id="1" name="advisor_signature.png" descr="导师签名"/></wp:inline></w:drawing>
+    </w:p>
+    <w:sectPr/>
+  </w:body>
+</w:document>"""
+
+    comments_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">
+  <w:comment w:id="1" w:author="Advisor" w:date="2026-12-01T10:00:00Z">
+    <w:p w14:paraId="11111111"><w:r><w:t>Please clarify the sample scope.</w:t></w:r></w:p>
+  </w:comment>
+  <w:comment w:id="2" w:author="Student" w:date="2026-12-02T10:00:00Z">
+    <w:p w14:paraId="22222222"><w:r><w:t>Will update table 1.</w:t></w:r></w:p>
+  </w:comment>
+</w:comments>"""
+
+    comments_ext_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">
+  <w15:commentEx w15:paraId="11111111" w15:done="0"/>
+  <w15:commentEx w15:paraId="22222222" w15:paraIdParent="11111111" w15:done="0"/>
+</w15:commentsEx>"""
+
+    core_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+                   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:creator>Real Author Name</dc:creator>
+  <cp:lastModifiedBy>Real Editor</cp:lastModifiedBy>
+  <cp:keywords>secret</cp:keywords>
+  <cp:revision>9</cp:revision>
+</cp:coreProperties>"""
+
+    app_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
+  <Company>Secret University</Company>
+  <Template>CustomThesis.dotm</Template>
+  <TotalTime>120</TotalTime>
+</Properties>"""
+
+    tmp = path.with_suffix(".tmp.docx")
+    with zipfile.ZipFile(path, "r") as zin, zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            if info.filename == "word/document.xml":
+                zout.writestr(info, document_xml.encode("utf-8"))
+            elif info.filename == "docProps/core.xml":
+                zout.writestr(info, core_xml.encode("utf-8"))
+            elif info.filename == "docProps/app.xml":
+                zout.writestr(info, app_xml.encode("utf-8"))
+            else:
+                zout.writestr(info, zin.read(info.filename))
+        zout.writestr("word/comments.xml", comments_xml.encode("utf-8"))
+        zout.writestr("word/commentsExtended.xml", comments_ext_xml.encode("utf-8"))
+        zout.writestr("word/people.xml", b'<w15:people xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"/>')
+    path.write_bytes(tmp.read_bytes())
+    tmp.unlink(missing_ok=True)
+
+
+def _build_synthetic_pdf(path: Path) -> None:
+    """Create a minimal valid 3-page PDF with TOC mismatch, sparse page, Author metadata, and Text annot."""
+    objects = []
+
+    def add_obj(body: bytes) -> int:
+        objects.append(body)
+        return len(objects)
+
+    catalog_id = add_obj(b"")  # placeholder 1
+    pages_id = add_obj(b"")    # placeholder 2
+    font_id = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    info_id = add_obj(b"<< /Author (Leak Author) /Subject (Secret) >>")
+    annot_id = add_obj(b"<< /Type /Annot /Subtype /Text /Rect [10 10 30 30] /Contents (Reviewer note) >>")
+
+    def make_page(lines, y_start=760, with_annot=False):
+        cmds = ["BT", "/F1 12 Tf"]
+        y = y_start
+        for ln in lines:
+            safe = ln.replace("(", "\\(").replace(")", "\\)")
+            cmds.append(f"1 0 0 1 72 {y} Tm ({safe}) Tj")
+            y -= 20
+        cmds.append("ET")
+        stream = "\n".join(cmds).encode("latin-1")
+        c_id = add_obj(f"<< /Length {len(stream)} >>\nstream\n".encode("latin-1") + stream + b"\nendstream")
+        extra = f" /Annots [{annot_id} 0 R]" if with_annot else ""
+        return add_obj(
+            f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {c_id} 0 R{extra} >>".encode("latin-1")
+        )
+
+    p1 = make_page(["Contents", "Chapter 1 Intro ...... 2", "Chapter 2 Method ...... 9"])
+    p2 = make_page(["Chapter 1 Intro", "Body line one", "Body line two", "Body line three", "Body line four", "Body line five"], with_annot=True)
+    p3 = make_page(["Chapter 2 Method", "Only one orphan line"])
+
+    objects[catalog_id - 1] = f"<< /Type /Catalog /Pages {pages_id} 0 R >>".encode("latin-1")
+    objects[pages_id - 1] = f"<< /Type /Pages /Kids [{p1} 0 R {p2} 0 R {p3} 0 R] /Count 3 >>".encode("latin-1")
+
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for idx, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out.extend(f"{idx} 0 obj\n".encode("latin-1") + body + b"\nendobj\n")
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objects) + 1}\n".encode("latin-1"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    out.extend(f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R /Info {info_id} 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("latin-1"))
+    path.write_bytes(bytes(out))
+
+
+def test_native_comments_and_rebuttal_single_file(tmp_path, capsys):
+    fp = tmp_path / "annotated.docx"
+    _build_annotated_leaky_docx(fp)
+
+    docx_cmd.cmd_read_paper(SimpleNamespace(filepath=str(fp), comments_json=True))
+    res = json.loads(capsys.readouterr().out)
+    assert res["status"] == "success"
+    assert res["comment_count"] == 2
+    assert res["thread_count"] == 1
+    assert res["unresolved_count"] == 1
+    assert res["threads"][0]["anchor_quote"] == "Claim needing revision"
+    assert len(res["threads"][0]["replies"]) == 1
+
+    patch_out = tmp_path / "patch.json"
+    research_cmd.cmd_rebuttal(SimpleNamespace(
+        filepath=str(fp), manuscript=None, title="Demo", lang="en",
+        format="markdown", output=None, init_patch=str(patch_out), raw=False, from_docx_comments=True,
+    ))
+    reb = json.loads(capsys.readouterr().out)
+    assert reb["status"] == "success"
+    assert reb["comment_count"] == 1
+    patch_data = json.loads(patch_out.read_text(encoding="utf-8"))
+    assert patch_data["patches"][0]["find"] == "Claim needing revision"
+
+
+def test_patch_docx_protects_zotero_field(tmp_path, capsys):
+    fp = tmp_path / "zotero.docx"
+    _build_annotated_leaky_docx(fp)
+    patch_file = tmp_path / "p.json"
+    patch_file.write_text(json.dumps({"patches": [{"find": "(Smith, 2020)", "replace": "(Jones, 2021)"}]}), encoding="utf-8")
+
+    out_protected = tmp_path / "out_protected.docx"
+    docx_cmd.cmd_patch_docx(SimpleNamespace(filepath=str(fp), patch=str(patch_file), output=str(out_protected), unlink_fields=False))
+    res = json.loads(capsys.readouterr().out)
+    assert res["field_protected"] == 1
+    assert res["replaced"] == 0
+    assert any("FIELD_PROTECTED" in w for w in res.get("warnings", []))
+
+    out_forced = tmp_path / "out_forced.docx"
+    docx_cmd.cmd_patch_docx(SimpleNamespace(filepath=str(fp), patch=str(patch_file), output=str(out_forced), unlink_fields=True))
+    res2 = json.loads(capsys.readouterr().out)
+    assert res2["replaced"] == 1
+
+
+def test_blind_review_scan_and_zero_leak_sanitize(tmp_path, capsys):
+    fp = tmp_path / "leaky.docx"
+    _build_annotated_leaky_docx(fp)
+
+    leaks = ooxml_audit.scan_docx_blind_leaks(fp)
+    leak_types = {lk["type"] for lk in leaks}
+    assert {"ooxml_core_metadata", "ooxml_app_metadata", "ooxml_people", "ooxml_comments", "tracked_changes", "local_path_leak", "image_alt_leak"} <= leak_types
+
+    blind = tmp_path / "blind.docx"
+    format_cmd.cmd_format_apply(SimpleNamespace(filepath=str(fp), profile=None, strip_metadata=True, output=str(blind)))
+    san = json.loads(capsys.readouterr().out)
+    assert san["status"] == "success"
+    assert san["zero_leak_passed"] is True
+    assert san["remaining_leaks"] == []
+    # Reopen sanitized file with python-docx and confirm original untouched
+    reopened = Document(str(blind))
+    assert any("accepted text" in p.text for p in reopened.paragraphs)
+    assert len(ooxml_audit.scan_docx_blind_leaks(fp)) > 0
+
+
+def test_pdf_audit_format_and_journal_ssot(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    pdf_fp = tmp_path / "draft.pdf"
+    _build_synthetic_pdf(pdf_fp)
+    docx_fp = tmp_path / "draft.docx"
+    _build_annotated_leaky_docx(docx_fp)
+
+    ledger.add_deprecated_term("demo", "old_sample_500", "new_sample_480")
+
+    format_cmd.cmd_format_check(SimpleNamespace(filepath=str(docx_fp), profile=None, render_pdf=str(pdf_fp), check_ssot=True, project="demo"))
+    fres = json.loads(capsys.readouterr().out)
+    assert fres["status"] == "success"
+    codes = set(fres["pdf_audit"]["summary"]["by_code"].keys())
+    assert {"PDF_METADATA_LEAK", "PDF_ANNOTATION_LEAK", "SPARSE_ORPHAN_PAGE", "TOC_PAGE_MISMATCH"} <= codes
+    assert fres["deprecated_term_hits"] == 1
+    assert any(h["id"] == "H_DEPRECATED_TERM_HIT" for h in fres.get("next_hints", []))
+
+    journal_cmd.cmd_journal_check(SimpleNamespace(filepath=str(docx_fp), profile=None, journal_name=None, check_ssot=True, project="demo", raw=False))
+    jres = json.loads(capsys.readouterr().out)
+    assert jres["deprecated_term_hits"] == 1
+    assert len(jres["ooxml_leaks"]) > 0

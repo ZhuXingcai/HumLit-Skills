@@ -101,6 +101,22 @@ def cmd_journal_check(args):
 
     report = JF.check_journal_fit(text or "", model, profile)
     out = {"status": "success", "profile": profile.get("name"), "file": args.filepath, **report}
+    fp = Path(args.filepath)
+    if fp.suffix.lower() == ".docx" and fp.is_file():
+        from humlit.core.ooxml_audit import scan_docx_blind_leaks
+        ooxml_leaks = scan_docx_blind_leaks(fp)
+        out["ooxml_leaks"] = ooxml_leaks
+        if profile.get("anonymous") and ooxml_leaks:
+            high = [lk for lk in ooxml_leaks if lk.get("severity") == "error"]
+            out["anonymity"]["leaks"].extend(high)
+    if getattr(args, "check_ssot", False):
+        from humlit.core.ooxml_audit import check_text_against_ssot
+        project = getattr(args, "project", None)
+        ssot_res = check_text_against_ssot(text or "", project=project)
+        out["ssot_check"] = ssot_res
+        out["deprecated_term_hits"] = ssot_res["deprecated_term_hits"]
+        if project:
+            out["project"] = project
     target_journal = getattr(args, "journal_name", None) or profile.get("name")
     if target_journal:
         from humlit.core.venues import annotate_venue_quality
@@ -149,5 +165,7 @@ def add_parser(sub):
     p_chk.add_argument("filepath", help="稿件文件（.docx/.md/.txt）")
     p_chk.add_argument("--profile", help="期刊投稿要求 profile JSON（缺省用内置默认）")
     p_chk.add_argument("--journal-name", help="可选：目标国际期刊名称，用于离线核查 SSCI/AHCI/SCI/CCF 与中科院预警状态")
+    p_chk.add_argument("--check-ssot", action="store_true", help="对照课题 ssot.json 检查废弃口径命中")
+    p_chk.add_argument("--project", default=None, help="配合 --check-ssot 指定课题名")
     p_chk.add_argument("--raw", action="store_true", help="输出纯文本而非 JSON")
     p_chk.set_defaults(func=cmd_journal_check)

@@ -1054,29 +1054,76 @@ def cmd_rebuttal(args, output_fn: Callable[[Any], None] = _default_output) -> No
         output_fn({"status": "error", "code": "FILE_NOT_FOUND", "message": f"审稿意见文件不存在: {cpath}"})
         return
 
-    if cpath.suffix.lower() == ".docx":
-        d_res = _read_docx(cpath, numbered=False)
-        if d_res.get("status") == "error":
-            output_fn(d_res)
-            return
-        raw_text = d_res.get("text", "")
-    else:
-        raw_text = cpath.read_text(encoding="utf-8", errors="ignore")
-
-    comments = parse_reviewer_comments(raw_text)
-    if not comments:
-        output_fn({
-            "status": "error",
-            "code": "NO_COMMENTS_PARSED",
-            "message": "未能从文件中拆分出审稿意见条目，请确认文件包含审稿文本",
-        })
-        return
-
+    from_docx_comments = bool(getattr(args, "from_docx_comments", False))
     patch_stubs: List[Dict[str, Any]] = []
-    if getattr(args, "manuscript", None):
-        mpath = Path(args.manuscript)
-        if mpath.exists():
-            patch_stubs = _match_manuscript_anchors(comments, mpath)
+    if from_docx_comments and cpath.suffix.lower() == ".docx":
+        from humlit.core.ooxml_audit import extract_docx_comments
+        extracted = extract_docx_comments(cpath)
+        if extracted.get("status") != "success":
+            output_fn(extracted)
+            return
+        threads = extracted.get("threads") or []
+        selected_threads = [t for t in threads if not t.get("resolved")] or threads
+        if not selected_threads:
+            output_fn({
+                "status": "error",
+                "code": "NO_COMMENTS_PARSED",
+                "message": "文档中未发现任何 Word 原生批注",
+            })
+            return
+        comments = []
+        raw_text_parts = []
+        for idx, t in enumerate(selected_threads, 1):
+            reply_texts = [r.get("text", "") for r in (t.get("replies") or []) if r.get("text")]
+            combined = t.get("text", "") + ("\n回复: " + " | ".join(reply_texts) if reply_texts else "")
+            raw_text_parts.append(combined)
+            cat_id, cat_label, action = _classify_reviewer_comment(t.get("text", ""))
+            anchor_para = t.get("anchor_paragraph", "")
+            anchor_quote = t.get("anchor_quote", "")
+            comments.append({
+                "id": f"C{idx}",
+                "reviewer": t.get("author") or "Reviewer",
+                "category": cat_id,
+                "category_label": cat_label,
+                "recommended_action": action,
+                "comment": combined,
+                "suggested_anchor": anchor_para,
+                "resolved": bool(t.get("resolved", False)),
+                "reply_count": len(t.get("replies") or []),
+                "anchor_paragraph": anchor_para,
+                "anchor_quote": anchor_quote,
+            })
+            if anchor_quote:
+                patch_stubs.append({
+                    "comment_id": f"C{idx}",
+                    "anchor_paragraph": anchor_para,
+                    "find": anchor_quote,
+                    "replace": anchor_quote,
+                })
+        raw_text = "\n".join(raw_text_parts)
+    else:
+        if cpath.suffix.lower() == ".docx":
+            d_res = _read_docx(cpath, numbered=False)
+            if d_res.get("status") == "error":
+                output_fn(d_res)
+                return
+            raw_text = d_res.get("text", "")
+        else:
+            raw_text = cpath.read_text(encoding="utf-8", errors="ignore")
+
+        comments = parse_reviewer_comments(raw_text)
+        if not comments:
+            output_fn({
+                "status": "error",
+                "code": "NO_COMMENTS_PARSED",
+                "message": "未能从文件中拆分出审稿意见条目，请确认文件包含审稿文本",
+            })
+            return
+
+        if getattr(args, "manuscript", None):
+            mpath = Path(args.manuscript)
+            if mpath.exists():
+                patch_stubs = _match_manuscript_anchors(comments, mpath)
 
     init_patch_path = Path(args.init_patch) if getattr(args, "init_patch", None) else None
     if init_patch_path:

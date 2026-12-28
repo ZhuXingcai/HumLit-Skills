@@ -49,5 +49,6 @@ def add_parser(sub):
     p_reb.add_argument("--format", choices=["markdown", "docx"], default="markdown", help="输出格式")
     p_reb.add_argument("-o", "--output", help="输出 Response Letter 路径")
     p_reb.add_argument("--init-patch", help="输出可供 patch-docx 使用的修订补丁模板 JSON 路径")
+    p_reb.add_argument("--from-docx-comments", action="store_true", help="直接从带批注的 .docx 提取原生 comments.xml 线程与精确段落锚点")
     p_reb.add_argument("--raw", action="store_true", help="直接输出 Markdown 回复函")
     p_reb.set_defaults(func=cmd_rebuttal)

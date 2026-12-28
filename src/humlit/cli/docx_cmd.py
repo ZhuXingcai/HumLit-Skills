@@ -308,7 +308,16 @@ def read_paper_payload(
 
 
 def cmd_read_paper(args):
-    """读取用户论文文件（.docx / .txt / .md / .tex / .pdf），支持锚点、目录与章节切片"""
+    """读取用户论文文件（.docx / .txt / .md / .tex / .pdf），支持锚点、目录、章节切片与原生批注线程"""
+    if getattr(args, "comments_json", False):
+        fp = Path(args.filepath)
+        if fp.suffix.lower() != ".docx":
+            _output({"status": "error", "code": "UNSUPPORTED_FORMAT", "message": "--comments-json 仅支持 .docx 文件"})
+            return
+        from humlit.core.ooxml_audit import extract_docx_comments
+        _output(extract_docx_comments(fp))
+        return
+
     payload = read_paper_payload(
         args.filepath,
         numbered=bool(getattr(args, "numbered", False)),
@@ -478,24 +487,38 @@ def cmd_patch_docx(args):
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     doc = Document(str(docx_path))
-    stats = {"replaced": 0, "not_found": 0, "footnotes_added": 0, "references_appended": 0}
+    stats = {"replaced": 0, "not_found": 0, "field_protected": 0, "footnotes_added": 0, "references_appended": 0}
     warnings: List[str] = []
+    unlink_fields = bool(getattr(args, "unlink_fields", False))
 
     ftn_element, max_id = _get_or_create_footnotes_part(doc)
     fn_counter = [max_id]
 
+    from humlit.core.ooxml_audit import paragraph_has_protected_field
     for patch in patches:
         find_text = patch.get("find", "")
         replace_text = patch.get("replace", "")
         if not find_text:
             continue
         found = False
+        blocked_info = None
         for para in doc.paragraphs:
             if find_text in para.text:
+                if not unlink_fields:
+                    field_info = paragraph_has_protected_field(para, find_text)
+                    if field_info is not None:
+                        blocked_info = field_info
+                        break
                 if _para_replace_text(para, find_text, replace_text):
                     stats["replaced"] += 1
                     found = True
                     break
+        if blocked_info is not None:
+            stats["field_protected"] += 1
+            warnings.append(
+                f"FIELD_PROTECTED ({blocked_info['plugin']}): 目标命中动态引文/结构域，已跳过以防破坏域代码；如需强改请加 --unlink-fields"
+            )
+            continue
         if not found:
             stats["not_found"] += 1
             warnings.append(f"未找到替换目标: \"{find_text[:30]}...\"" if len(find_text) > 30 else f"未找到替换目标: \"{find_text}\"")
@@ -564,6 +587,7 @@ def add_parser(sub):
     p_paper.add_argument("--toc", action="store_true", help="提取文档章节目录、页码与字数概览")
     p_paper.add_argument("--section", help="按章节标题关键词或 S序号精准切片读取（逗号分隔）")
     p_paper.add_argument("--max-chars", type=int, help="返回文本最大字符数上限")
+    p_paper.add_argument("--comments-json", action="store_true", help="提取 .docx 原生批注线程、回复与正文锚点（JSON）")
     p_paper.add_argument("--output", help="输出到文件（默认直接打印）")
     p_paper.add_argument("--raw", action="store_true", help="输出纯文本而非 JSON")
     p_paper.set_defaults(func=cmd_read_paper)
@@ -585,4 +609,5 @@ def add_parser(sub):
     p_pdocx.add_argument("filepath", help="原始 .docx 文件路径")
     p_pdocx.add_argument("--patch", required=True, help="补丁 JSON 文件路径")
     p_pdocx.add_argument("--output", help="输出路径（默认 原名_patched.docx）")
+    p_pdocx.add_argument("--unlink-fields", action="store_true", help="允许修改动态引文/结构域内部文本（默认保护跳过）")
     p_pdocx.set_defaults(func=cmd_patch_docx)
