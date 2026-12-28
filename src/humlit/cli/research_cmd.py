@@ -14,12 +14,20 @@ def cmd_data_table(args):
         if not fp.is_file():
             _output({"status": "error", "code": "FILE_NOT_FOUND", "message": f"数据文件不存在: {fp}"})
             return
-        kind, loaded = _load_tabular_input(fp)
+        try:
+            kind, loaded = _load_tabular_input(fp)
+        except Exception as exc:
+            _output({"status": "error", "code": "DATA_LOAD_ERROR", "message": f"数据文件解析失败: {exc}"})
+            return
         if kind != "rows" or not isinstance(loaded, list):
             _output({"status": "error", "code": "INVALID_SURVEY_INPUT", "message": "survey-qc 仅支持行式表格输入（CSV/TSV/JSON 数组）"})
             return
         rows = loaded
         cols = [c.strip() for c in str(getattr(args, "columns", "") or "").split(",") if c.strip()] or None
+        fmt = getattr(args, "format", "markdown") or "markdown"
+        if fmt == "latex":
+            _output({"status": "error", "code": "UNSUPPORTED_FORMAT", "message": "survey-qc 暂仅支持 markdown / docx 输出格式"})
+            return
         res = run_survey_qc(
             rows,
             scale_cols=cols,
@@ -32,8 +40,16 @@ def cmd_data_table(args):
         if out_path and res.get("status") == "success":
             op = Path(out_path)
             op.parent.mkdir(parents=True, exist_ok=True)
-            op.write_text(res["markdown"] + "\n", encoding="utf-8")
-            res["output_file"] = str(op)
+            if fmt == "docx" or op.suffix.lower() == ".docx":
+                from humlit.cli.docx_cmd import _write_docx_from_markdown
+                doc_res = _write_docx_from_markdown(res["markdown"], op)
+                if doc_res.get("status") == "error":
+                    _output(doc_res)
+                    return
+                res["output_file"] = str(op)
+            else:
+                op.write_text(res["markdown"] + "\n", encoding="utf-8")
+                res["output_file"] = str(op)
         if getattr(args, "raw", False) and res.get("status") == "success":
             print(res["markdown"])
         else:

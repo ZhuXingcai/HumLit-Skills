@@ -620,9 +620,12 @@ _EN_FLAGSHIP_JOURNALS = {
 
 
 def _extract_papers_from_manuscript_refs(filepath: Path) -> List[Dict[str, Any]]:
-    from literature import _extract_bibliography_from_doc_text, _read_any_doc_text
+    from humlit.cli.citation_cmd import _read_any_doc_text
+    from humlit.core.citation_audit import _BIB_ENTRY_RE, _BIB_HEAD_RE
     doc_txt = _read_any_doc_text(filepath)
-    return [r for r in _extract_bibliography_from_doc_text(doc_txt) if r.get("journal")]
+    matches = list(_BIB_HEAD_RE.finditer(doc_txt))
+    bib_text = doc_txt[matches[-1].end():] if matches else doc_txt
+    return [{"title": m.group(2).strip(), "journal": m.group(2).strip()} for m in _BIB_ENTRY_RE.finditer(bib_text) if m.group(2).strip()]
 
 
 def cmd_match_journal(args, output_fn: Callable[[Any], None] = _default_output) -> None:
@@ -639,7 +642,7 @@ def cmd_match_journal(args, output_fn: Callable[[Any], None] = _default_output) 
     topic = getattr(args, "topic", None) or project or ""
     if getattr(args, "live", False) and topic:
         try:
-            from search import search_openalex
+            from humlit.core.search import search_openalex
             live_en = search_openalex(topic, limit=25, sort="citations", year_from=2021)
             if isinstance(live_en, list):
                 papers.extend(p for p in live_en if isinstance(p, dict) and p.get("journal"))
@@ -857,7 +860,7 @@ def _classify_reviewer_comment(text: str) -> Tuple[str, str, str]:
     return (
         "clarity_formatting",
         "学术表达、结构与排版规范",
-        "结合 `references/style-audit.md` 精修段落表述，用 `patch-docx --dry-run` 预检锚点后无损回写文稿",
+        "结合 `references/style-audit.md` 精修段落表述，用 `patch-docx` 核对锚点后无损回写文稿",
     )
 
 
@@ -1056,6 +1059,13 @@ def cmd_rebuttal(args, output_fn: Callable[[Any], None] = _default_output) -> No
 
     from_docx_comments = bool(getattr(args, "from_docx_comments", False))
     patch_stubs: List[Dict[str, Any]] = []
+    if from_docx_comments and cpath.suffix.lower() != ".docx":
+        output_fn({
+            "status": "error",
+            "code": "UNSUPPORTED_FORMAT",
+            "message": "--from-docx-comments 仅支持 .docx 文件",
+        })
+        return
     if from_docx_comments and cpath.suffix.lower() == ".docx":
         from humlit.core.ooxml_audit import extract_docx_comments
         extracted = extract_docx_comments(cpath)
@@ -1131,7 +1141,7 @@ def cmd_rebuttal(args, output_fn: Callable[[Any], None] = _default_output) -> No
         init_patch_path.write_text(
             json.dumps(
                 {
-                    "_instruction": "将每项 replace 修改为修订后的新句子后，先运行 patch-docx <原稿.docx> --patch 本文件 --dry-run 预检，再正式生成修订稿",
+                    "_instruction": "将每项 replace 修改为修订后的新句子后，运行 patch-docx <原稿.docx> --patch 本文件 -o <修订稿.docx> 生成修订稿（原稿保留不动）",
                     "patches": patch_stubs,
                     "footnotes": [],
                     "append_references": [],

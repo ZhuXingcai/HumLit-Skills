@@ -39,13 +39,13 @@ class SessionDataError(RuntimeError):
 
 
 def _safe_project_name(project: str) -> str:
-    cleaned = "".join(c if c.isalnum() or c in "._- 一-鿿" else "_" for c in project.strip())
-    cleaned = cleaned.strip(" .")
-    return cleaned or "default"
+    from humlit.core.ledger import safe_project_slug
+    return safe_project_slug(project)
 
 
 def _project_dir(project: str) -> Path:
-    return state_path("projects", _safe_project_name(project))
+    from humlit.core.ledger import project_ledger_dir
+    return project_ledger_dir(project)
 
 
 def _session_file(project: Optional[str] = None) -> Path:
@@ -171,18 +171,33 @@ def _save_session(results: List[Dict[str, Any]], append: bool = False, project: 
                 anonymous.append(dict(record))
                 continue
             if key in merged:
-                old_year = merged[key].get("year")
+                old_rec = merged[key]
+                old_pid = canonical_paper_id(old_rec)
+                old_year = old_rec.get("year")
                 new_year = record.get("year")
+                merged_rec = _merge_session_record(old_rec, record)
+                new_pid = canonical_paper_id(merged_rec)
+                if old_pid != new_pid and old_pid in paper_meta:
+                    old_pm = paper_meta.pop(old_pid)
+                    existing_pm = dict(paper_meta.get(new_pid) or {})
+                    old_conflicts = list(old_pm.get("metadata_conflicts") or [])
+                    cur_conflicts = list(existing_pm.get("metadata_conflicts") or [])
+                    for ce in old_conflicts:
+                        if ce not in cur_conflicts:
+                            cur_conflicts.append(ce)
+                    merged_pm = {**old_pm, **existing_pm}
+                    if cur_conflicts:
+                        merged_pm["metadata_conflicts"] = cur_conflicts
+                    paper_meta[new_pid] = merged_pm
                 if old_year and new_year and str(old_year) != str(new_year):
-                    pid = canonical_paper_id(merged[key])
-                    pm = dict(paper_meta.get(pid) or {})
+                    pm = dict(paper_meta.get(new_pid) or {})
                     conflicts = list(pm.get("metadata_conflicts") or [])
                     conflict_entry = {"field": "year", "values": [old_year, new_year]}
                     if conflict_entry not in conflicts:
                         conflicts.append(conflict_entry)
                     pm["metadata_conflicts"] = conflicts
-                    paper_meta[pid] = pm
-                merged[key] = _merge_session_record(merged[key], record)
+                    paper_meta[new_pid] = pm
+                merged[key] = merged_rec
             else:
                 merged[key] = dict(record)
         results = list(merged.values()) + anonymous
@@ -194,18 +209,15 @@ def _save_session(results: List[Dict[str, Any]], append: bool = False, project: 
 
 
 def _normalize_doi(value: Any) -> str:
-    doi = str(value or "").strip().lower()
-    for prefix in ("https://doi.org/", "http://doi.org/", "doi:"):
-        if doi.startswith(prefix):
-            doi = doi[len(prefix):]
-    return doi
+    from humlit.core.ledger import normalize_doi
+    return normalize_doi(value)
 
 
 def _session_record_key(record: Dict[str, Any]) -> str:
     doi = _normalize_doi(record.get("doi"))
     if doi:
         return f"doi:{doi}"
-    for field in ("openalex_id", "s2_id", "arxiv_id", "url"):
+    for field in ("openalex_id", "s2_id", "arxiv_id", "zotero_key", "url"):
         value = str(record.get(field) or "").strip().lower()
         if value:
             return f"{field}:{value}"

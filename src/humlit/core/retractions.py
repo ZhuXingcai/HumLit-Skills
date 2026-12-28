@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,13 +22,33 @@ def default_retraction_csv_path() -> Path:
 
 def normalize_doi(raw: Any) -> str:
     doi = str(raw or "").strip().lower()
-    for prefix in ("https://doi.org/", "http://doi.org/", "http://dx.doi.org/", "doi:"):
-        if doi.startswith(prefix):
-            doi = doi[len(prefix):]
-    doi = doi.strip().rstrip(".,;)")
+    prefixes = ("https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:")
+    changed = True
+    while changed and doi:
+        changed = False
+        for prefix in prefixes:
+            if doi.startswith(prefix):
+                doi = doi[len(prefix):].strip()
+                changed = True
+    doi = doi.strip().rstrip(".,;")
+    while doi.endswith(")") and doi.count(")") > doi.count("("):
+        doi = doi[:-1].rstrip(".,;")
     if not doi or doi == "unavailable":
         return ""
     return doi
+
+
+def _parse_retraction_sort_key(rec: Dict[str, Any]) -> tuple[int, int, int, int]:
+    raw_date = str(rec.get("retraction_date") or "").strip()
+    rid_raw = str(rec.get("record_id") or "").strip()
+    rid_num = int(rid_raw) if rid_raw.isdigit() else 0
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y %H:%M", "%m/%d/%Y %H:%M:%S", "%m/%d/%Y", "%Y/%m/%d", "%Y-%m-%d %H:%M:%S"):
+        try:
+            dt = datetime.strptime(raw_date, fmt)
+            return (dt.year, dt.month, dt.day, rid_num)
+        except ValueError:
+            continue
+    return (0, 0, 0, rid_num)
 
 
 def load_retraction_index(csv_path: Path) -> Dict[str, List[Dict[str, Any]]]:
@@ -35,28 +56,36 @@ def load_retraction_index(csv_path: Path) -> Dict[str, List[Dict[str, Any]]]:
     index: Dict[str, List[Dict[str, Any]]] = {}
     if not csv_path.is_file():
         return index
-    with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh)
-        for row in reader:
-            doi = normalize_doi(row.get("OriginalPaperDOI"))
-            if not doi:
-                continue
-            rec = {
-                "record_id": str(row.get("Record ID") or "").strip(),
-                "nature": str(row.get("RetractionNature") or "").strip(),
-                "retraction_date": str(row.get("RetractionDate") or "").strip(),
-                "reason": str(row.get("Reason") or "").strip(),
-                "retraction_doi": normalize_doi(row.get("RetractionDOI")),
-                "title": str(row.get("Title") or "").strip(),
-                "journal": str(row.get("Journal") or "").strip(),
-            }
-            index.setdefault(doi, []).append(rec)
+    raw_text: Optional[str] = None
+    for enc in ("utf-8-sig", "utf-8", "latin-1"):
+        try:
+            raw_text = csv_path.read_text(encoding=enc)
+            break
+        except (UnicodeDecodeError, LookupError):
+            continue
+    if raw_text is None:
+        return index
+    reader = csv.DictReader(raw_text.splitlines())
+    for row in reader:
+        doi = normalize_doi(row.get("OriginalPaperDOI"))
+        if not doi:
+            continue
+        rec = {
+            "record_id": str(row.get("Record ID") or "").strip(),
+            "nature": str(row.get("RetractionNature") or "").strip(),
+            "retraction_date": str(row.get("RetractionDate") or "").strip(),
+            "reason": str(row.get("Reason") or "").strip(),
+            "retraction_doi": normalize_doi(row.get("RetractionDOI")),
+            "title": str(row.get("Title") or "").strip(),
+            "journal": str(row.get("Journal") or "").strip(),
+        }
+        index.setdefault(doi, []).append(rec)
     return index
 
 
 def classify_retraction_records(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Resolve multiple Retraction Watch events per DOI (handling Reinstatement overrides)."""
-    ordered = sorted(records, key=lambda r: r.get("retraction_date") or "")
+    ordered = sorted(records, key=_parse_retraction_sort_key)
     natures = [str(r.get("nature") or "").strip().lower() for r in ordered]
     latest_nature = natures[-1] if natures else ""
 

@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 import time
 from datetime import datetime, timezone
@@ -18,11 +19,29 @@ PRIORITY_ORDER = {"P0": 0, "P1": 1, "P2": 2}
 COOLDOWN_SECONDS = {"P0": 0, "P1": 1800, "P2": 3600}
 MAX_HINTS = 3
 _SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9._:/-]+$")
+_SAFE_PROJECT_RE = re.compile(r"^[\w._ -]+$")
 
 
 def _safe_token(value: Any, fallback: str = "") -> str:
     text = str(value or "").strip()
     return text if text and _SAFE_TOKEN_RE.match(text) else fallback
+
+
+def _safe_project_arg(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text or not _SAFE_PROJECT_RE.match(text):
+        return ""
+    if " " in text:
+        return f" --project {shlex.quote(text)}"
+    return f" --project {text}"
+
+
+def _cmd_for_run_id(run_id: str) -> str:
+    if run_id.startswith("sr_"):
+        return "batch-search"
+    if run_id.startswith("rd_"):
+        return "read-detail"
+    return "batch-download"
 
 
 def make_hint(
@@ -96,12 +115,18 @@ def filter_and_throttle_hints(
         shash = hashlib.sha256(f"{ckey}|{h['fact']}".encode("utf-8")).hexdigest()[:12]
         cooldown = COOLDOWN_SECONDS.get(h["priority"], 3600)
         prev = state.get(ckey) if isinstance(state, dict) else None
+        prev_ts = 0.0
+        if isinstance(prev, dict):
+            try:
+                prev_ts = float(prev.get("ts", 0))
+            except (TypeError, ValueError):
+                prev_ts = 0.0
         if (
             persist
             and cooldown > 0
             and isinstance(prev, dict)
             and prev.get("hash") == shash
-            and (now - float(prev.get("ts", 0))) < cooldown
+            and (now - prev_ts) < cooldown
         ):
             suppressed += 1
             continue
@@ -124,8 +149,7 @@ def derive_contextual_hints(payload: Dict[str, Any]) -> List[Dict[str, str]]:
         return []
     hints: List[Dict[str, str]] = []
     code = str(payload.get("code") or "")
-    project = _safe_token(payload.get("project"), "")
-    proj_arg = f" --project {project}" if project else ""
+    proj_arg = _safe_project_arg(payload.get("project"))
 
     # 1. Reuse existing CNKI session
     if code.startswith("CNKI_") or (payload.get("status") == "warning" and "auth" in code.lower()):
@@ -158,11 +182,12 @@ def derive_contextual_hints(payload: Dict[str, Any]) -> List[Dict[str, str]]:
         ))
     elif isinstance(payload.get("health"), dict) and payload["health"].get("retryable_runs"):
         first_run = _safe_token(payload["health"]["retryable_runs"][0], "latest")
+        inferred_cmd = _cmd_for_run_id(first_run)
         hints.append(make_hint(
             "H_BATCH_RETRY_FAILED", "P1",
             f"检测到可续跑的批量任务 {first_run}。",
             "仅补跑失败项以节省时间与配额。",
-            f"humlit library --head{proj_arg}",
+            f"humlit {inferred_cmd} --retry-failed {first_run}{proj_arg}",
             f"run_pending:{first_run}",
         ))
 
@@ -191,7 +216,8 @@ def derive_contextual_hints(payload: Dict[str, Any]) -> List[Dict[str, str]]:
         ))
 
     # 5. OA fallback hint
-    doi = _safe_token(payload.get("doi"), "")
+    meta_dict = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    doi = _safe_token(payload.get("doi") or meta_dict.get("doi"), "")
     if code in ("OA_DOWNLOAD_FAILED", "OA_NOT_FOUND") and doi:
         hints.append(make_hint(
             "H_OA_FALLBACK_REPO", "P1",

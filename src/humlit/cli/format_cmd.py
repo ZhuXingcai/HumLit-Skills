@@ -110,6 +110,11 @@ def cmd_format_check(args):
     if render_pdf:
         from humlit.core.pdf_audit import audit_rendered_pdf
         pdf_report = audit_rendered_pdf(Path(render_pdf))
+        if pdf_report.get("status") == "error":
+            if not profile_arg and not check_ssot:
+                _output(pdf_report)
+                return
+            out["status"] = "partial"
         out["pdf_audit"] = pdf_report
 
     if check_ssot:
@@ -152,6 +157,10 @@ def cmd_format_apply(args):
     suffix = path.suffix.lower()
     default_suffix = "_blind.docx" if (strip_meta and not profile_arg) else "_formatted.docx"
     out = args.output or str(path.with_name(path.stem + default_suffix))
+
+    if strip_meta and path.resolve() == Path(out).resolve():
+        _output({"status": "error", "code": "SAME_INPUT_OUTPUT", "message": "盲审脱敏禁止原地覆盖原稿，请指定新输出路径"})
+        return
 
     if strip_meta and not profile_arg:
         if suffix != ".docx":

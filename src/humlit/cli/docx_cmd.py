@@ -486,7 +486,11 @@ def cmd_patch_docx(args):
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    doc = Document(str(docx_path))
+    try:
+        doc = Document(str(docx_path))
+    except Exception as exc:
+        _output({"status": "error", "code": "INVALID_DOCX", "message": f"无法打开 DOCX 文件: {exc}"})
+        return
     stats = {"replaced": 0, "not_found": 0, "field_protected": 0, "footnotes_added": 0, "references_appended": 0}
     warnings: List[str] = []
     unlink_fields = bool(getattr(args, "unlink_fields", False))
@@ -494,7 +498,13 @@ def cmd_patch_docx(args):
     ftn_element, max_id = _get_or_create_footnotes_part(doc)
     fn_counter = [max_id]
 
-    from humlit.core.ooxml_audit import paragraph_has_protected_field
+    from humlit.core.ooxml_audit import (
+        _match_segments,
+        _para_text,
+        document_paragraph_field_segments,
+        unlink_protected_fields_in_paragraph,
+    )
+    field_segments_by_para = document_paragraph_field_segments(doc)
     for patch in patches:
         find_text = patch.get("find", "")
         replace_text = patch.get("replace", "")
@@ -502,16 +512,20 @@ def cmd_patch_docx(args):
             continue
         found = False
         blocked_info = None
-        for para in doc.paragraphs:
-            if find_text in para.text:
+        for p_idx, para in enumerate(doc.paragraphs):
+            full_para_text = _para_text(para._p)
+            if find_text in para.text or find_text in full_para_text:
                 if not unlink_fields:
-                    field_info = paragraph_has_protected_field(para, find_text)
+                    field_info = _match_segments(field_segments_by_para[p_idx], find_text)
                     if field_info is not None:
                         blocked_info = field_info
                         break
+                else:
+                    unlink_protected_fields_in_paragraph(para)
                 if _para_replace_text(para, find_text, replace_text):
                     stats["replaced"] += 1
                     found = True
+                    field_segments_by_para = document_paragraph_field_segments(doc)
                     break
         if blocked_info is not None:
             stats["field_protected"] += 1

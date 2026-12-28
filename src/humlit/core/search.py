@@ -710,7 +710,7 @@ def resolve_openalex_oa(doi: str) -> dict | None:
 
     url = f"https://api.openalex.org/works/https://doi.org/{quote(normalized, safe='/')}"
     params = {"mailto": _get_mailto()} if _get_mailto() else None
-    data = _http_get(url, params=params)
+    data = _http_get(url, params=params, headers=_openalex_headers() or None)
     if not isinstance(data, dict):
         return None
     best = data.get("best_oa_location") or {}
@@ -1434,7 +1434,12 @@ def _resolve_s2_id(paper_id: str) -> Optional[str]:
 
 def _openalex_to_doi(openalex_url: str) -> Optional[str]:
     """从 OpenAlex ID 获取 DOI"""
-    data = _http_get(openalex_url, params={"mailto": _get_mailto()})
+    mailto = _get_mailto()
+    data = _http_get(
+        openalex_url,
+        params={"mailto": mailto} if mailto else None,
+        headers=_openalex_headers() or None,
+    )
     if data and isinstance(data, dict):
         doi = data.get("doi", "")
         if doi and doi.startswith("https://doi.org/"):

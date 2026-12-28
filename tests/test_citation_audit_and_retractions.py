@@ -117,3 +117,43 @@ def test_cite_audit_with_fidelity_local_pdf(monkeypatch, tmp_path, capsys):
     assert item["matched_page"] == 1
     assert "governance" in item["pdf_snippet"].lower()
     assert item["verification_status"] == "needs_human_or_agent_review"
+
+
+def test_retraction_us_dates_and_bracket_bounds_and_toc(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    csv_fp = tmp_path / "rw_us.csv"
+    csv_fp.write_text(
+        "Record ID,OriginalPaperDOI,RetractionNature,RetractionDate,Reason,RetractionDOI,Title,Journal\n"
+        "10,10.1000/us_reinstated,Retraction,6/1/2024 0:00,+Error,,US Fixed,J1\n"
+        "11,10.1000/us_reinstated,Reinstatement,1/15/2025 0:00,+Cleared,,US Fixed,J1\n"
+        "12,10.1000/us_reretracted,Reinstatement,9/1/2023 0:00,+Cleared,,US Bad,J2\n"
+        "13,10.1000/us_reretracted,Retraction,2/1/2024 0:00,+Fabrication,,US Bad,J2\n",
+        encoding="utf-8",
+    )
+    res = retractions.check_papers_retractions(
+        [
+            {"doi": "https://dx.doi.org/10.1000/us_reinstated"},
+            {"doi": "doi:https://doi.org/10.1000/us_reretracted"},
+        ],
+        csv_path=csv_fp,
+    )
+    assert {h["doi"] for h in res["retracted_hits"]} == {"10.1000/us_reretracted"}
+    assert {h["doi"] for h in res["reinstated_notes"]} == {"10.1000/us_reinstated"}
+
+    # TOC "参考文献" + doc number [2024] + huge bracket [9999999] + author-year DOI retraction
+    draft = tmp_path / "complex.md"
+    draft.write_text(
+        "# 目录\n\n参考文献\n\n# 正文\n\n依据国办发[2024]12号文件与编号[9999999]，参考 (Smith, 2020)。\n\n"
+        "## 参考文献\n\nSmith J. Study. 2020. https://doi.org/10.1000/us_reretracted\n\n## 致谢\n\n感谢支持[1]。\n",
+        encoding="utf-8",
+    )
+    citation_cmd.cmd_cite(SimpleNamespace(
+        audit=True, from_file=str(draft), project=None,
+        check_fidelity=False, retraction_csv=str(csv_fp),
+    ))
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "success"
+    assert out["conservation"]["gaps"] == []
+    assert "[2024]" in out["numeric_citations"]["ignored_large_brackets"]
+    assert "[9999999]" in out["numeric_citations"]["ignored_large_brackets"]
+    assert len(out["retractions"]["retracted_hits"]) == 1

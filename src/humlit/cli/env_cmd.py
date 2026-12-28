@@ -249,7 +249,7 @@ def cmd_clean_cache(args):
         "stale.json",
         "hint_state.json",
     }
-    _PROTECTED_DIRS = {"projects", "runs", "data"}
+    _PROTECTED_DIRS = {"projects", "runs", "data", "browser-profile", "selenium-cache"}
     _CACHE_DIRS = {"cache", "search_cache", "fulltext_cache", "pdf_cache", "tmp"}
 
     for root, dirs, files in os.walk(str(cache_dir)):
@@ -260,8 +260,12 @@ def cmd_clean_cache(args):
 
         for fname in files:
             fpath = Path(root) / fname
+            try:
+                st = fpath.stat()
+            except OSError:
+                continue
             stats["total"] += 1
-            fsize = fpath.stat().st_size
+            fsize = st.st_size
 
             is_protected = fname in _PROTECTED_FILES
             has_cache_stamp = False
@@ -279,6 +283,10 @@ def cmd_clean_cache(args):
                                 stats["expired"] += 1
                 except Exception:
                     pass
+            if not is_protected and in_cache_dir and not has_cache_stamp and ttl_days > 0:
+                if now - datetime.fromtimestamp(st.st_mtime) > timedelta(days=ttl_days):
+                    is_expired = True
+                    stats["expired"] += 1
 
             eligible = not is_protected and (in_cache_dir or has_cache_stamp)
             should_delete = eligible and (bool(args.clean_all) or is_expired)
@@ -364,7 +372,7 @@ def cmd_workflows(args):
         # 先运行 check 获取 capabilities
         import subprocess
         check_result = subprocess.run(
-            [sys.executable, sys.argv[0], "check"],
+            [sys.executable, "-m", "humlit.main", "check"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -409,7 +417,7 @@ def cmd_workflows(args):
 
             # 执行命令
             result = subprocess.run(
-                [sys.executable, sys.argv[0]] + command_argv,
+                [sys.executable, "-m", "humlit.main"] + command_argv,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -474,6 +482,7 @@ def cmd_check(args):
         ("selenium", "selenium"), ("httpx", "httpx"),
         ("openpyxl", "openpyxl"),
         ("python-docx", "docx"), ("pypdf", "pypdf"),
+        ("pdfplumber", "pdfplumber"),
     ]:
         try:
             mod = __import__(import_name)
@@ -492,12 +501,14 @@ def cmd_check(args):
         except ImportError:
             if pkg == "httpx":
                 checks.append({"item": pkg, "status": "warn", "detail": "未安装（urllib 兜底可用）"})
+            elif pkg == "selenium":
+                checks.append({"item": pkg, "status": "warn", "detail": "未安装（知网 CNKI 可选依赖，可通过 pip install humlit-skills[cnki] 安装）"})
             else:
                 checks.append({"item": pkg, "status": "fail", "detail": "未安装"})
                 if fix_mode:
                     action = (
-                        "手动操作：在项目虚拟环境中运行 "
-                        "`python -m pip install -r scripts/requirements.txt`，"
+                        "手动操作：在当前 Python 环境中运行 "
+                        "`python -m pip install humlit-skills`（如需知网浏览器功能请安装 `humlit-skills[cnki]`），"
                         "然后重新执行 check。"
                     )
                     if action not in recommended_actions:

@@ -42,7 +42,7 @@ def test_cmd_workflows_executes_subcommand_argv_without_string_split(monkeypatch
 
     def fake_run(argv, **kwargs):
         run_kwargs.append(kwargs)
-        if argv[2:] == ["check"]:
+        if argv[3:] == ["check"]:
             return subprocess.CompletedProcess(
                 argv,
                 0,
@@ -69,7 +69,7 @@ def test_cmd_workflows_executes_subcommand_argv_without_string_split(monkeypatch
         )
     )
 
-    assert calls[0][2:4] == ["search", "deep learning"]
+    assert calls[0][3:5] == ["search", "deep learning"]
     assert "--query" not in calls[0]
     assert all(kwargs["encoding"] == "utf-8" for kwargs in run_kwargs)
     assert all(kwargs["errors"] == "replace" for kwargs in run_kwargs)

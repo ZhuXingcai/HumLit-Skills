@@ -22,8 +22,9 @@ def _parse_indices(raw: str, total: int) -> List[int]:
         part = part.strip()
         if "-" in part:
             lo, hi = part.split("-", 1)
-            lo_i, hi_i = int(lo.strip()), int(hi.strip())
-            indices.extend(range(lo_i - 1, min(hi_i, total)))
+            lo_i, hi_i = max(int(lo.strip()), 1), min(int(hi.strip()), total)
+            if lo_i <= hi_i:
+                indices.extend(range(lo_i - 1, hi_i))
         else:
             i = int(part.strip()) - 1
             if 0 <= i < total:
@@ -60,7 +61,7 @@ def cmd_auth_cnki(args):
 def cmd_read_detail(args):
     """对会话中的论文批量获取摘要/全文（支持本地 PDF 离线提取、硕博 --toc 与 --section 章节切片）"""
     from humlit.core.cnki import batch_read_detail
-    from humlit.core.ledger import load_run_checkpoint, save_run_checkpoint
+    from humlit.core.ledger import load_run_checkpoint, resolve_run_checkpoint, save_run_checkpoint
 
     papers = _load_session(_session_project(args))
     if not papers:
@@ -74,14 +75,21 @@ def cmd_read_detail(args):
     do_fulltext = bool(args.fulltext or do_toc or do_section)
     indices_raw = getattr(args, "indices", None)
     retry_ref = getattr(args, "retry_failed", None)
+    prev_run_id: Optional[str] = None
 
     if retry_ref:
         cp = load_run_checkpoint(_session_project(args), str(retry_ref), cmd="read-detail")
         if not cp or not cp.get("failed"):
             _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "未找到可重试的 read-detail 失败检查点"})
             return
-        retry_urls = {str(it.get("url") or "") for it in cp["failed"] if isinstance(it, dict) and it.get("url")}
-        pick_idx = [i for i, p in enumerate(papers) if p.get("url") in retry_urls]
+        prev_run_id = str(cp.get("run_id") or "") or None
+        retry_urls = {str(it.get("url") or "").strip() for it in cp["failed"] if isinstance(it, dict) and str(it.get("url") or "").strip()}
+        retry_titles = {str(it.get("title") or "").strip() for it in cp["failed"] if isinstance(it, dict) and str(it.get("title") or "").strip()}
+        pick_idx = [
+            i for i, p in enumerate(papers)
+            if (str(p.get("url") or "").strip() and str(p.get("url") or "").strip() in retry_urls)
+            or (str(p.get("title") or "").strip() and str(p.get("title") or "").strip() in retry_titles)
+        ]
         if not pick_idx:
             _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "检查点失败项已不在当前会话中"})
             return
@@ -140,6 +148,7 @@ def cmd_read_detail(args):
                  "message": "所选论文中无知网论文或本地 PDF 附件。API 源论文请直接使用搜索时返回的摘要",
                  "count": len(non_cnki_selected), "results": non_cnki_selected})
         return
+    attempted: List[Dict[str, Any]] = list(enriched)
     enriched.extend(non_cnki_selected)
 
     # Always merge enriched items back into the full session list so
@@ -221,20 +230,26 @@ def cmd_read_detail(args):
         results.append(entry)
 
     payload: Dict[str, Any] = {"status": "success", "count": len(results), "results": results}
-    failed_items = [
-        {"url": p.get("url", ""), "title": p.get("title", "")}
-        for p in enriched
-        if p.get("fulltext_error") or (do_fulltext and not p.get("has_fulltext"))
-    ]
+    failed_items: List[Dict[str, Any]] = []
+    succeeded_items: List[str] = []
+    for p in attempted:
+        is_failed = bool(p.get("fulltext_error") or (do_fulltext and not p.get("has_fulltext")))
+        if is_failed:
+            failed_items.append({"url": p.get("url", ""), "title": p.get("title", "")})
+        else:
+            succeeded_items.append(p.get("url") or p.get("title") or "")
     if failed_items:
         run_id = save_run_checkpoint(
-            _session_project(args), "read-detail", selected,
-            [p.get("url", "") for p in enriched if not p.get("fulltext_error")],
-            failed_items,
+            _session_project(args), "read-detail", attempted, succeeded_items, failed_items
         )
         payload["run_id"] = run_id
         payload["retryable_failed"] = len(failed_items)
         payload["cmd"] = "read-detail"
+        if prev_run_id and prev_run_id != run_id:
+            resolve_run_checkpoint(_session_project(args), prev_run_id, note=f"superseded by {run_id}")
+    elif prev_run_id:
+        resolve_run_checkpoint(_session_project(args), prev_run_id, note="retry succeeded")
+        payload["resolved_run_id"] = prev_run_id
     _output(payload)
 
 

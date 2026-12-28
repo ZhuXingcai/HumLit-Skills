@@ -943,26 +943,36 @@ def cmd_review(args):
 
 
 def cmd_projects(args):
-    from humlit.core.ledger import load_stale
+    from humlit.cli._common import SessionDataError
+    from humlit.core.ledger import LedgerError, load_stale
     from humlit.core.ledger_views import _retryable_run_ids
 
     base = state_path("projects")
     projects = []
     if base.exists():
         for project_dir in sorted(p for p in base.iterdir() if p.is_dir()):
-            papers = _load_session(project_dir.name)
-            stale_marks = load_stale(project_dir.name)["marks"]
-            open_stale = sum(1 for m in stale_marks if m.get("status") == "open")
-            retryable = _retryable_run_ids(project_dir.name)
-            entry = {
-                "name": project_dir.name,
-                "count": len(papers),
-                "session_file": str(project_dir / "session.json"),
-            }
-            if open_stale:
-                entry["open_stale_marks"] = open_stale
-            if retryable:
-                entry["retryable_runs"] = len(retryable)
+            try:
+                papers = _load_session(project_dir.name)
+                stale_marks = load_stale(project_dir.name)["marks"]
+                open_stale = sum(1 for m in stale_marks if m.get("status") == "open")
+                retryable = _retryable_run_ids(project_dir.name)
+                entry = {
+                    "name": project_dir.name,
+                    "count": len(papers),
+                    "session_file": str(project_dir / "session.json"),
+                }
+                if open_stale:
+                    entry["open_stale_marks"] = open_stale
+                if retryable:
+                    entry["retryable_runs"] = len(retryable)
+            except (SessionDataError, LedgerError) as exc:
+                entry = {
+                    "name": project_dir.name,
+                    "status": "corrupt",
+                    "error_code": getattr(exc, "code", "LEDGER_CORRUPT"),
+                    "message": str(exc),
+                    "session_file": str(project_dir / "session.json"),
+                }
             projects.append(entry)
     _output({"status": "success", "count": len(projects), "projects": projects})
 

@@ -233,3 +233,181 @@ def test_pdf_audit_format_and_journal_ssot(monkeypatch, tmp_path, capsys):
     jres = json.loads(capsys.readouterr().out)
     assert jres["deprecated_term_hits"] == 1
     assert len(jres["ooxml_leaks"]) > 0
+
+
+def test_ooxml_sanitize_preserves_namespaces_unwraps_and_removes_dangling_rids(tmp_path):
+    from lxml import etree
+    fp = tmp_path / "mce.docx"
+    doc = Document()
+    doc.add_paragraph("Base text")
+    doc.save(str(fp))
+
+    doc_xml = (
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        b'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        b'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+        b'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" '
+        b'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+        b'mc:Ignorable="w14">'
+        b'<w:body>'
+        b'<w:p w:rsidR="00AA11">'
+        b'<w:del w:id="1" w:author="Alice"><w:r><w:delText>old</w:delText></w:r></w:del>'
+        b'<w:ins w:id="2" w:author="Alice"><w:r><w:t>accepted</w:t></w:r>'
+        b'<w:r><w:drawing><wp:docPr id="1" name="advisor_signature.png"/></w:drawing></w:r></w:ins>'
+        b'<w:hyperlink r:id="rId99"><w:r><w:t>email me</w:t></w:r></w:hyperlink>'
+        b'</w:p>'
+        b'</w:body></w:document>'
+    )
+    rels_xml = (
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        b'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        b'<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
+        b'Target="mailto:author@uni.edu" TargetMode="External"/>'
+        b'</Relationships>'
+    )
+    tmp_zip = tmp_path / "mce_tmp.docx"
+    with zipfile.ZipFile(fp, "r") as zin, zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            if item.filename == "word/document.xml":
+                zout.writestr(item, doc_xml)
+            elif item.filename == "word/_rels/document.xml.rels":
+                zout.writestr(item, rels_xml)
+            else:
+                zout.writestr(item, zin.read(item.filename))
+    fp.write_bytes(tmp_zip.read_bytes())
+
+    out_fp = tmp_path / "mce_blind.docx"
+    res = ooxml_sanitize.sanitize_docx_for_blind_review(fp, out_fp)
+    assert res["status"] == "success"
+    assert res["zero_leak_passed"] is True
+    with zipfile.ZipFile(out_fp, "r") as zf:
+        raw_doc = zf.read("word/document.xml")
+        raw_ct = zf.read("[Content_Types].xml").decode("utf-8")
+        assert b"ns0:" not in raw_doc
+        assert "ns0:" not in raw_ct
+        root = etree.fromstring(raw_doc)
+        assert "w14" in root.nsmap
+        assert b"advisor_signature" not in raw_doc
+        assert b"rId99" not in raw_doc
+        assert b"email me" in raw_doc
+
+
+def test_patch_docx_unlinks_fldchar_fldsimple_and_protects_multiparagraph(tmp_path, capsys):
+    from lxml import etree
+    fp = tmp_path / "fields.docx"
+    doc = Document()
+    p1 = doc.add_paragraph("Start ")
+    p2 = doc.add_paragraph("")
+    p3 = doc.add_paragraph("")
+    doc.save(str(fp))
+
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    # p1: begin ZOTERO_BIBL -> p2: result text -> end
+    def _add_fld_char(p, ftype):
+        r = etree.SubElement(p, f"{w}r")
+        fc = etree.SubElement(r, f"{w}fldChar")
+        fc.set(f"{w}fldCharType", ftype)
+    _add_fld_char(p1._p, "begin")
+    r_i = etree.SubElement(p1._p, f"{w}r")
+    it = etree.SubElement(r_i, f"{w}instrText")
+    it.text = " ADDIN ZOTERO_BIBL "
+    _add_fld_char(p1._p, "separate")
+    r_t2 = etree.SubElement(p2._p, f"{w}r")
+    t2 = etree.SubElement(r_t2, f"{w}t")
+    t2.text = "MultiParaRef"
+    _add_fld_char(p2._p, "end")
+    # p3: fldSimple REF
+    fs = etree.SubElement(p3._p, f"{w}fldSimple")
+    fs.set(f"{w}instr", " REF _Ref1 ")
+    rs = etree.SubElement(fs, f"{w}r")
+    ts = etree.SubElement(rs, f"{w}t")
+    ts.text = "SimpleRef"
+    doc.save(str(fp))
+
+    # Protected on para 2 without --unlink-fields
+    patch_mp = tmp_path / "mp.json"
+    patch_mp.write_text(json.dumps({"patches": [{"find": "MultiParaRef", "replace": "NewRef"}]}), encoding="utf-8")
+    docx_cmd.cmd_patch_docx(SimpleNamespace(filepath=str(fp), patch=str(patch_mp), output=str(tmp_path / "o1.docx"), unlink_fields=False))
+    r1 = json.loads(capsys.readouterr().out)
+    assert r1["field_protected"] == 1
+    assert r1["replaced"] == 0
+
+    # --unlink-fields converts fldSimple and actually replaces text
+    patch_fs = tmp_path / "fs.json"
+    patch_fs.write_text(json.dumps({"patches": [{"find": "SimpleRef", "replace": "UpdatedRef"}]}), encoding="utf-8")
+    out_fs = tmp_path / "o2.docx"
+    docx_cmd.cmd_patch_docx(SimpleNamespace(filepath=str(fp), patch=str(patch_fs), output=str(out_fs), unlink_fields=True))
+    r2 = json.loads(capsys.readouterr().out)
+    assert r2["replaced"] == 1
+    with zipfile.ZipFile(out_fs) as zf:
+        assert b"fldSimple" not in zf.read("word/document.xml")
+
+    # --unlink-fields removes fldChar/instrText from single-paragraph Zotero citation
+    zf_fp = tmp_path / "z1.docx"
+    _build_annotated_leaky_docx(zf_fp)
+    pz = tmp_path / "pz.json"
+    pz.write_text(json.dumps({"patches": [{"find": "(Smith, 2020)", "replace": "(Jones, 2021)"}]}), encoding="utf-8")
+    out_z = tmp_path / "oz.docx"
+    docx_cmd.cmd_patch_docx(SimpleNamespace(filepath=str(zf_fp), patch=str(pz), output=str(out_z), unlink_fields=True))
+    rz = json.loads(capsys.readouterr().out)
+    assert rz["replaced"] == 1
+    with zipfile.ZipFile(out_z) as zf:
+        raw_z = zf.read("word/document.xml")
+        assert b"instrText" not in raw_z
+        assert b"Jones, 2021" in raw_z
+
+
+def test_corrupt_inputs_return_structured_json_and_scan_pdf_warning(tmp_path, capsys):
+    bad_docx = tmp_path / "bad.docx"
+    bad_docx.write_bytes(b"not a zip")
+    assert ooxml_audit.extract_docx_comments(bad_docx)["code"] == "INVALID_DOCX"
+    assert ooxml_sanitize.sanitize_docx_for_blind_review(bad_docx, tmp_path / "out.docx")["code"] == "INVALID_DOCX"
+
+    bad_pdf = tmp_path / "bad.pdf"
+    bad_pdf.write_bytes(b"not a pdf")
+    format_cmd.cmd_format_check(SimpleNamespace(filepath=str(bad_docx), profile=None, render_pdf=str(bad_pdf), check_ssot=False, project=None))
+    fres = json.loads(capsys.readouterr().out)
+    assert fres["status"] == "error"
+    assert fres["code"] == "INVALID_PDF"
+
+    # Blank/scan PDF emits PDF_NO_TEXT_LAYER
+    from humlit.core.pdf_audit import audit_rendered_pdf
+    scan_pdf = tmp_path / "scan.pdf"
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>",
+    ]
+    buf = bytearray(b"%PDF-1.4\n")
+    offs = [0]
+    for i, b in enumerate(objs, 1):
+        offs.append(len(buf))
+        buf.extend(f"{i} 0 obj\n".encode() + b + b"\nendobj\n")
+    xp = len(buf)
+    buf.extend(f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode())
+    for o in offs[1:]:
+        buf.extend(f"{o:010d} 00000 n \n".encode())
+    buf.extend(f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{xp}\n%%EOF\n".encode())
+    scan_pdf.write_bytes(bytes(buf))
+    sres = audit_rendered_pdf(scan_pdf)
+    assert "PDF_NO_TEXT_LAYER" in sres["summary"]["by_code"]
+
+
+def test_journal_check_exposes_real_cas_warning_and_history(tmp_path, capsys):
+    import gzip
+    idx = json.loads(gzip.open(ROOT / "src" / "humlit" / "core" / "data" / "venue_index.json.gz", "rt", encoding="utf-8").read())
+    active_name = next(iter(idx["cas_active_title"]))
+    hist_name = next(k for k in idx["cas_hist_title"] if k not in idx["cas_active_title"])
+    docx_fp = tmp_path / "d.docx"
+    _build_annotated_leaky_docx(docx_fp)
+
+    journal_cmd.cmd_journal_check(SimpleNamespace(filepath=str(docx_fp), profile=None, journal_name=active_name, check_ssot=False, project=None, raw=False))
+    j1 = json.loads(capsys.readouterr().out)
+    assert j1["venue_index_signals"]["is_warning"] is True
+    assert j1["venue_index_signals"]["cas_warning"] is not None
+    assert j1["venue_index_signals"]["warning_reason"] is not None
+
+    journal_cmd.cmd_journal_check(SimpleNamespace(filepath=str(docx_fp), profile=None, journal_name=hist_name, check_ssot=False, project=None, raw=False))
+    j2 = json.loads(capsys.readouterr().out)
+    assert j2["venue_index_signals"]["warning_history"] is not None

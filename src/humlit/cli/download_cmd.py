@@ -4,7 +4,7 @@ import hashlib
 import re
 import os
 import tempfile
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -261,15 +261,17 @@ def cmd_download(args):
 def cmd_batch_download(args):
     """批量下载：浏览器只启动一次，多标签页并行下载"""
     from humlit.core.config import get as cfg_get
-    from humlit.core.ledger import load_run_checkpoint, save_run_checkpoint
+    from humlit.core.ledger import load_run_checkpoint, resolve_run_checkpoint, save_run_checkpoint
 
     retry_ref = getattr(args, "retry_failed", None)
+    prev_run_id: Optional[str] = None
     session_data: List[Dict[str, Any]] = []
     if retry_ref:
         cp = load_run_checkpoint(_session_project(args), str(retry_ref), cmd="batch-download")
         if not cp or not cp.get("failed"):
             _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "未找到可重试的 batch-download 失败检查点"})
             return
+        prev_run_id = str(cp.get("run_id") or "") or None
         urls = [str(item.get("url") or "") for item in cp["failed"] if isinstance(item, dict) and item.get("url")]
     else:
         urls = list(args.urls) if args.urls else []
@@ -332,16 +334,21 @@ def cmd_batch_download(args):
             file_format=args.file_format or "pdf",
             report_output=getattr(args, "report_output", None),
         )
-    if result.get("errors"):
-        failed_items = [e for e in (result.get("errors") or []) if isinstance(e, dict) and e.get("url")]
-        if failed_items:
-            ok_items = [d.get("url", "") for d in (result.get("downloaded") or []) if isinstance(d, dict)]
-            run_id = save_run_checkpoint(
-                _session_project(args), "batch-download", urls, ok_items, failed_items
-            )
-            result["run_id"] = run_id
-            result["retryable_failed"] = len(failed_items)
-            result["cmd"] = "batch-download"
+    failed_items = [e for e in (result.get("errors") or []) if isinstance(e, dict) and e.get("url")]
+    if failed_items:
+        raw_ok = result.get("results") or result.get("downloaded") or []
+        ok_items = [d.get("url", "") for d in raw_ok if isinstance(d, dict)]
+        run_id = save_run_checkpoint(
+            _session_project(args), "batch-download", urls, ok_items, failed_items
+        )
+        result["run_id"] = run_id
+        result["retryable_failed"] = len(failed_items)
+        result["cmd"] = "batch-download"
+        if prev_run_id and prev_run_id != run_id:
+            resolve_run_checkpoint(_session_project(args), prev_run_id, note=f"superseded by {run_id}")
+    elif prev_run_id:
+        resolve_run_checkpoint(_session_project(args), prev_run_id, note="retry succeeded")
+        result["resolved_run_id"] = prev_run_id
 
     _output(result)
 

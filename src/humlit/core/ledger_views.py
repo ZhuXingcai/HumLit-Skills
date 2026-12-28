@@ -102,7 +102,9 @@ def _retryable_run_ids(project: Optional[str]) -> List[str]:
             data = json.loads(fp.read_text(encoding="utf-8"))
         except Exception:
             continue
-        if data.get("retryable_failed", 0) > 0:
+        if data.get("status") == "resolved":
+            continue
+        if int(data.get("retryable_failed", 0) or 0) > 0:
             ids.append(str(data.get("run_id") or fp.stem))
             if len(ids) >= 3:
                 break
@@ -188,9 +190,9 @@ def build_lod0_head(project: Optional[str] = None) -> Dict[str, Any]:
         parts.append(f"{evidence['ocr_needed']} 份疑似扫描 PDF")
     if cnki_ready and cnki_age is not None:
         parts.append(f"知网会话有效（{cnki_age}h 前）")
-    digest = "；".join(parts)[:220] + "。"
+    digest = "；".join(parts)[:219] + "。"
 
-    return {
+    result: Dict[str, Any] = {
         "status": "success",
         "lod": 0,
         "schema_version": LEDGER_SCHEMA_VERSION,
@@ -214,3 +216,14 @@ def build_lod0_head(project: Optional[str] = None) -> Dict[str, Any]:
         "recent_actions": recent,
         "digest": digest,
     }
+    import json
+    while len(json.dumps(result, ensure_ascii=False).encode("utf-8")) > 1500 and result["recent_actions"]:
+        result["recent_actions"] = result["recent_actions"][:-1]
+    if len(json.dumps(result, ensure_ascii=False).encode("utf-8")) > 1500 and isinstance(result.get("intent"), dict):
+        result["intent"] = {
+            "last_goal": result["intent"].get("last_goal", "")[:60],
+            "next_focus": result["intent"].get("next_focus", "")[:60],
+        }
+    if len(json.dumps(result, ensure_ascii=False).encode("utf-8")) > 1500:
+        result["digest"] = result["digest"][:119] + "。"
+    return result

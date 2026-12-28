@@ -557,14 +557,16 @@ def cmd_search(args):
 def cmd_batch_search(args):
     """批量搜索：浏览器只启动一次，循环搜索多个关键词"""
     from humlit.core.cnki import batch_search_cnki
-    from humlit.core.ledger import load_run_checkpoint, save_run_checkpoint
+    from humlit.core.ledger import load_run_checkpoint, resolve_run_checkpoint, save_run_checkpoint
 
     retry_ref = getattr(args, "retry_failed", None)
+    prev_run_id: Optional[str] = None
     if retry_ref:
         cp = load_run_checkpoint(_session_project(args), str(retry_ref), cmd="batch-search")
         if not cp or not cp.get("failed"):
             _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "未找到可重试的 batch-search 失败检查点"})
             return
+        prev_run_id = str(cp.get("run_id") or "") or None
         keywords = [str(item.get("query") or item.get("keyword") or "") for item in cp["failed"] if isinstance(item, dict)]
         keywords = [k for k in keywords if k]
     else:
@@ -633,6 +635,11 @@ def cmd_batch_search(args):
         result["run_id"] = run_id
         result["retryable_failed"] = len(failed_entries)
         result["cmd"] = "batch-search"
+        if prev_run_id and prev_run_id != run_id:
+            resolve_run_checkpoint(_session_project(args), prev_run_id, note=f"superseded by {run_id}")
+    elif prev_run_id:
+        resolve_run_checkpoint(_session_project(args), prev_run_id, note="retry succeeded")
+        result["resolved_run_id"] = prev_run_id
 
     if args.export and result.get("results"):
         content = export_papers(result["results"], args.export, args.output)

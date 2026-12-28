@@ -105,10 +105,10 @@ def test_batch_download_checkpoint_and_retry_failed(monkeypatch, tmp_path, capsy
         if len(calls) == 1:
             return {
                 "status": "partial",
-                "downloaded": [{"url": urls[0], "path": "ok.pdf"}],
+                "results": [{"url": urls[0], "path": "ok.pdf"}],
                 "errors": [{"url": urls[1], "code": "DOWNLOAD_TIMEOUT"}],
             }
-        return {"status": "success", "downloaded": [{"url": urls[0], "path": "retry_ok.pdf"}], "errors": []}
+        return {"status": "success", "results": [{"url": urls[0], "path": "retry_ok.pdf"}], "errors": []}
 
     import humlit.core.cnki as cnki_pkg
     monkeypatch.setattr(cnki_pkg, "batch_download_cnki", fake_batch_download)
@@ -120,6 +120,8 @@ def test_batch_download_checkpoint_and_retry_failed(monkeypatch, tmp_path, capsy
     first = json.loads(capsys.readouterr().out)
     assert first["retryable_failed"] == 1
     assert first["run_id"].startswith("dl_")
+    cp_saved = ledger.load_run_checkpoint("demo", first["run_id"])
+    assert cp_saved["succeeded_count"] == 1
 
     download_cmd.cmd_batch_download(SimpleNamespace(
         urls=[], from_session=False, top_n=None, dir=str(tmp_path / "dl"),
@@ -127,7 +129,17 @@ def test_batch_download_checkpoint_and_retry_failed(monkeypatch, tmp_path, capsy
     ))
     second = json.loads(capsys.readouterr().out)
     assert second["status"] == "success"
+    assert second["resolved_run_id"] == first["run_id"]
     assert calls[1] == ["https://kns.cnki.net/a/2"]
+    assert build_lod0_head("demo")["health"]["retryable_runs"] == []
+
+    # Second retry reports NO_RETRYABLE_RUN
+    download_cmd.cmd_batch_download(SimpleNamespace(
+        urls=[], from_session=False, top_n=None, dir=str(tmp_path / "dl"),
+        file_format="pdf", fallback_format=None, no_report=True, project="demo", retry_failed="latest",
+    ))
+    third = json.loads(capsys.readouterr().out)
+    assert third["code"] == "NO_RETRYABLE_RUN"
 
 
 def test_hints_throttle_channels_overflow_and_clean_cache(monkeypatch, tmp_path, capsys):
@@ -170,3 +182,58 @@ def test_hints_throttle_channels_overflow_and_clean_cache(monkeypatch, tmp_path,
     capsys.readouterr()
     assert not overflow_file.exists()
     assert rw_file.is_file()
+
+
+def test_review_fixes_traversal_conflicts_hints_and_corrupt_ssot(monkeypatch, tmp_path, capsys):
+    import pytest
+    monkeypatch.chdir(tmp_path)
+
+    # 1. Path traversal rejected in load_run_checkpoint
+    _common._save_session([{"title": "Secret", "year": 2024}], project="sec")
+    assert ledger.load_run_checkpoint("sec", "../session") is None
+    assert ledger.load_run_checkpoint("sec", "../../etc/passwd") is None
+
+    # 2. Year conflict & screening state survive merge when year changes
+    _common._save_session([{"title": "Same Title Study", "year": 2022}], project="conf")
+    review_cmd.cmd_library(SimpleNamespace(project="conf", screen="1", status="included", reason="keep"))
+    capsys.readouterr()
+    _common._save_session([{"title": "Same Title Study", "year": 2023}], append=True, project="conf")
+    review_cmd.cmd_library(SimpleNamespace(project="conf", conflicts=True))
+    c_out = json.loads(capsys.readouterr().out)
+    assert c_out["count"] == 1
+    head = build_lod0_head("conf")
+    assert head["funnel"]["included"] == 1
+    assert head["evidence"]["metadata_conflicts"] == 1
+
+    # 3. Corrupt hint_state ts, Chinese project, non-looping retry hint, nested OA DOI
+    hs = tmp_path / ".humlit" / "hint_state.json"
+    hs.write_text(json.dumps({"k": {"hash": "abc", "ts": "corrupt"}}), encoding="utf-8")
+    kept, _ = hints.filter_and_throttle_hints([hints.make_hint("H_X", "P1", "f", "c", "humlit check", "k")])
+    assert len(kept) == 1
+
+    derived = hints.derive_contextual_hints({
+        "project": "论文实验",
+        "health": {"retryable_runs": ["dl_20261229_abc123"]},
+        "code": "OA_NOT_FOUND",
+        "metadata": {"doi": "10.1000/nested"},
+    })
+    by_id = {h["id"]: h for h in derived}
+    assert "batch-download --retry-failed dl_20261229_abc123 --project 论文实验" in by_id["H_BATCH_RETRY_FAILED"]["command"]
+    assert "10.1000/nested" in by_id["H_OA_FALLBACK_REPO"]["command"]
+
+    # 4. Corrupt ssot.json backs up and raises LedgerError instead of silent wipe
+    ssot_fp = ledger.ssot_file("badssot")
+    ssot_fp.parent.mkdir(parents=True, exist_ok=True)
+    ssot_fp.write_text("{bad json", encoding="utf-8")
+    with pytest.raises(ledger.LedgerError):
+        ledger.load_ssot("badssot")
+    assert list(ssot_fp.parent.glob("ssot.json.corrupt-*.bak"))
+
+    # 5. cmd_projects isolates a single corrupt project
+    bad_p = tmp_path / ".humlit" / "projects" / "broken"
+    bad_p.mkdir(parents=True, exist_ok=True)
+    (bad_p / "session.json").write_text("{not json", encoding="utf-8")
+    review_cmd.cmd_projects(SimpleNamespace())
+    projs = {p["name"]: p for p in json.loads(capsys.readouterr().out)["projects"]}
+    assert projs["broken"]["status"] == "corrupt"
+    assert projs["conf"]["count"] == 1

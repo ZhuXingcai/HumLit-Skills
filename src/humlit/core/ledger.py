@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -32,8 +34,11 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+_RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
 def safe_project_slug(project: str) -> str:
-    cleaned = "".join(c if c.isalnum() or c in "._- \u4e00-\u9fff" else "_" for c in project.strip())
+    cleaned = "".join(c if c.isalnum() or c in "._- " else "_" for c in project.strip())
     return cleaned.strip(" .") or "default"
 
 
@@ -57,9 +62,14 @@ def runs_dir(project: Optional[str] = None) -> Path:
 
 def normalize_doi(value: Any) -> str:
     doi = str(value or "").strip().lower()
-    for prefix in ("https://doi.org/", "http://doi.org/", "http://dx.doi.org/", "doi:"):
-        if doi.startswith(prefix):
-            doi = doi[len(prefix):]
+    prefixes = ("https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:")
+    changed = True
+    while changed and doi:
+        changed = False
+        for prefix in prefixes:
+            if doi.startswith(prefix):
+                doi = doi[len(prefix):].strip()
+                changed = True
     return doi
 
 
@@ -95,7 +105,14 @@ def atomic_write_json(path: Path, data: Dict[str, Any]) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
+        for attempt in range(5):
+            try:
+                os.replace(tmp_path, path)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise
@@ -191,21 +208,32 @@ def record_action(envelope: Dict[str, Any], cmd: str, summary: str, delta: Optio
     envelope["recent_actions"] = actions[-MAX_RECENT_ACTIONS:]
 
 
+def _backup_corrupt_ledger(path: Path, label: str) -> LedgerError:
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup = path.with_name(f"{path.name}.corrupt-{stamp}.bak")
+    try:
+        shutil.copy2(path, backup)
+    except OSError:
+        pass
+    return LedgerError("LEDGER_CORRUPT", f"{label}损坏，原文件已备份: {backup}", str(backup))
+
+
 def load_ssot(project: Optional[str] = None) -> Dict[str, Any]:
     path = ssot_file(project)
     if path.is_file():
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                return {
-                    "schema_version": 1,
-                    "parameters": dict(raw.get("parameters") or {}),
-                    "deprecated_terms": list(raw.get("deprecated_terms") or []),
-                    "artifacts": list(raw.get("artifacts") or []),
-                    "updated_at": raw.get("updated_at") or utc_now_iso(),
-                }
-        except Exception:
-            pass
+            if not isinstance(raw, dict):
+                raise ValueError("ssot root must be an object")
+            return {
+                "schema_version": 1,
+                "parameters": dict(raw.get("parameters") or {}),
+                "deprecated_terms": list(raw.get("deprecated_terms") or []),
+                "artifacts": list(raw.get("artifacts") or []),
+                "updated_at": raw.get("updated_at") or utc_now_iso(),
+            }
+        except Exception as exc:
+            raise _backup_corrupt_ledger(path, "SSOT 账本文件") from exc
     return {"schema_version": 1, "parameters": {}, "deprecated_terms": [], "artifacts": [], "updated_at": utc_now_iso()}
 
 
@@ -214,10 +242,11 @@ def load_stale(project: Optional[str] = None) -> Dict[str, Any]:
     if path.is_file():
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict) and isinstance(raw.get("marks"), list):
-                return {"schema_version": 1, "marks": list(raw["marks"]), "updated_at": raw.get("updated_at") or utc_now_iso()}
-        except Exception:
-            pass
+            if not isinstance(raw, dict) or not isinstance(raw.get("marks"), list):
+                raise ValueError("stale root must contain marks array")
+            return {"schema_version": 1, "marks": list(raw["marks"]), "updated_at": raw.get("updated_at") or utc_now_iso()}
+        except Exception as exc:
+            raise _backup_corrupt_ledger(path, "stale 待复核文件") from exc
     return {"schema_version": 1, "marks": [], "updated_at": utc_now_iso()}
 
 
@@ -281,13 +310,14 @@ def save_run_checkpoint(
     meta: Optional[Dict[str, Any]] = None,
 ) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    digest = hashlib.sha256(f"{cmd}|{stamp}|{len(items)}".encode("utf-8")).hexdigest()[:4]
+    digest = hashlib.sha256(f"{cmd}|{stamp}|{len(items)}|{os.urandom(3).hex()}".encode("utf-8")).hexdigest()[:6]
     prefix = {"batch-search": "sr", "batch-download": "dl", "read-detail": "rd"}.get(cmd, "rn")
     run_id = f"{prefix}_{stamp}_{digest}"
     payload = {
         "schema_version": 1,
         "run_id": run_id,
         "cmd": cmd,
+        "status": "open",
         "created_at": utc_now_iso(),
         "total": len(items),
         "succeeded_count": len(succeeded),
@@ -300,13 +330,24 @@ def save_run_checkpoint(
     return run_id
 
 
+def _checkpoint_path(rdir: Path, run_id: str) -> Optional[Path]:
+    token = str(run_id or "").strip()
+    if not token or not _RUN_ID_RE.match(token):
+        return None
+    rdir_resolved = rdir.resolve()
+    cand = (rdir / f"{token}.json").resolve()
+    if cand.parent != rdir_resolved:
+        return None
+    return cand
+
+
 def load_run_checkpoint(project: Optional[str], run_id_or_latest: str = "latest", cmd: Optional[str] = None) -> Optional[Dict[str, Any]]:
     rdir = runs_dir(project)
     if not rdir.is_dir():
         return None
     if run_id_or_latest and run_id_or_latest != "latest":
-        cand = rdir / f"{run_id_or_latest}.json"
-        if not cand.is_file():
+        cand = _checkpoint_path(rdir, run_id_or_latest)
+        if cand is None or not cand.is_file():
             return None
         try:
             return json.loads(cand.read_text(encoding="utf-8"))
@@ -320,6 +361,31 @@ def load_run_checkpoint(project: Optional[str], run_id_or_latest: str = "latest"
             continue
         if cmd and data.get("cmd") != cmd:
             continue
-        if data.get("failed"):
+        if data.get("status") == "resolved":
+            continue
+        if int(data.get("retryable_failed") or 0) > 0 and data.get("failed"):
             return data
     return None
+
+
+def resolve_run_checkpoint(project: Optional[str], run_id: str, note: str = "") -> bool:
+    rdir = runs_dir(project)
+    if not rdir.is_dir():
+        return False
+    cand = _checkpoint_path(rdir, run_id)
+    if cand is None or not cand.is_file():
+        return False
+    try:
+        data = json.loads(cand.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    if not isinstance(data, dict):
+        return False
+    data["status"] = "resolved"
+    data["retryable_failed"] = 0
+    data["failed"] = []
+    data["resolved_at"] = utc_now_iso()
+    if note:
+        data["note"] = note
+    atomic_write_json(cand, data)
+    return True

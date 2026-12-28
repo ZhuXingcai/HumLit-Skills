@@ -191,3 +191,72 @@ def test_openalex_bearer_header_and_is_retracted(monkeypatch):
     res = search.search_openalex("retraction test", limit=1)
     assert captured["headers"] == {"Authorization": "Bearer test-oa-key-123"}
     assert res[0]["is_retracted"] is True
+
+
+def test_paths_git_root_does_not_escape_parent(monkeypatch, tmp_path):
+    parent = tmp_path / "workspace"
+    (parent / ".humlit").mkdir(parents=True)
+    repo = parent / "repo"
+    (repo / ".git").mkdir(parents=True)
+    monkeypatch.delenv("HUMLIT_STATE_DIR", raising=False)
+    monkeypatch.chdir(repo)
+    assert paths.state_dir() == (repo / ".humlit").resolve()
+
+
+def test_config_loads_openalex_and_cnki_ua_and_headers(monkeypatch, tmp_path):
+    from humlit.core import config
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".humlit").mkdir()
+    (tmp_path / ".humlit" / "config.json").write_text(
+        json.dumps({"openalex_api_key": "cfg-oa-key", "cnki_user_agent": "CustomUA/1.0"}),
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("OPENALEX_API_KEY", raising=False)
+    monkeypatch.delenv("HUMLIT_CNKI_USER_AGENT", raising=False)
+    monkeypatch.setattr(config, "_loaded", None)
+    assert config.get("openalex_api_key") == "cfg-oa-key"
+    assert config.get("cnki_user_agent") == "CustomUA/1.0"
+
+    seen = []
+    def fake_get(url, params=None, headers=None, **kwargs):
+        seen.append((url, params, headers))
+        return {"doi": "https://doi.org/10.1000/abc", "open_access": {"is_oa": False}}
+
+    monkeypatch.setattr(search, "_cache_get", lambda *a, **kw: None)
+    monkeypatch.setattr(search, "_cache_set", lambda *a, **kw: None)
+    monkeypatch.setattr(search, "_http_get", fake_get)
+    search.resolve_openalex_oa("10.1000/abc")
+    search._openalex_to_doi("https://api.openalex.org/W123")
+    assert all(h == {"Authorization": "Bearer cfg-oa-key"} for _, _, h in seen)
+    monkeypatch.setattr(config, "_loaded", None)
+
+
+def test_check_selenium_optional_and_workflows_module_entry(monkeypatch, tmp_path, capsys):
+    import builtins
+    import subprocess
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "selenium":
+            raise ImportError("no selenium")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    env_cmd.cmd_check(SimpleNamespace(fix=True))
+    chk = json.loads(capsys.readouterr().out)
+    items = {c["item"]: c for c in chk["checks"]}
+    assert items["selenium"]["status"] == "warn"
+    assert "pdfplumber" in items
+    assert "requirements.txt" not in json.dumps(chk, ensure_ascii=False)
+
+    monkeypatch.setattr(builtins, "__import__", real_import)
+    cmds = []
+    def fake_run(argv, **kwargs):
+        cmds.append(list(argv))
+        return SimpleNamespace(stdout='{"status":"success","capabilities":{"search":true,"cnki":true,"download":true}}', stderr="", returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    env_cmd.cmd_workflows(SimpleNamespace(list=False, execute="literature_review_classic", variables='{"topic":"AI"}', dry_run=True))
+    wf_out = json.loads(capsys.readouterr().out)
+    assert cmds and cmds[0][1:3] == ["-m", "humlit.main"]
+    assert wf_out["status"] == "success"

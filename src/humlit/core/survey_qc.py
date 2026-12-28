@@ -42,17 +42,22 @@ def _pearson(xs: List[float], ys: List[float]) -> float:
     return num / (dx * dy)
 
 
-def _max_consecutive_run(values: List[float]) -> int:
-    if not values:
-        return 0
-    best = cur = 1
-    for i in range(1, len(values)):
-        if values[i] == values[i - 1]:
+def _max_consecutive_run(values: List[Optional[float]]) -> int:
+    best = 0
+    cur = 0
+    prev: Optional[float] = None
+    for v in values:
+        if v is None:
+            cur = 0
+            prev = None
+            continue
+        if prev is not None and v == prev:
             cur += 1
-            if cur > best:
-                best = cur
         else:
             cur = 1
+            prev = v
+        if cur > best:
+            best = cur
     return best
 
 
@@ -82,24 +87,45 @@ def run_survey_qc(
     if not rows:
         return {"status": "error", "code": "EMPTY_DATA", "message": "输入数据为空"}
 
+    headers = set(rows[0].keys())
+    missing_cols: List[str] = []
+    if scale_cols:
+        missing_cols.extend(c for c in scale_cols if c not in headers)
+    if attention_col and attention_col not in headers:
+        missing_cols.append(attention_col)
+    if group_col and group_col not in headers:
+        missing_cols.append(group_col)
+    if missing_cols:
+        return {
+            "status": "error",
+            "code": "COLUMN_NOT_FOUND",
+            "message": f"未在数据表中找到指定列名: {', '.join(missing_cols)}",
+            "missing_columns": missing_cols,
+        }
+
     exclude = {c for c in (attention_col, group_col) if c}
-    cols = [c for c in (scale_cols or _infer_scale_cols(rows, exclude)) if c in rows[0]]
+    cols = [c for c in (scale_cols or _infer_scale_cols(rows, exclude)) if c in headers]
     threshold = max(2, int(max_run_threshold or 8))
 
     straightline_flags: List[int] = []
     attention_fail_rows: List[int] = []
     valid_rows: List[Dict[str, Any]] = []
+    expected_num = _to_float(attention_val) if attention_val is not None else None
 
     for idx, row in enumerate(rows, 1):
         vals = [_to_float(row.get(c)) for c in cols]
-        num_vals = [v for v in vals if v is not None]
         is_bad = False
-        if cols and _max_consecutive_run(num_vals) >= threshold:
+        if cols and _max_consecutive_run(vals) >= threshold:
             straightline_flags.append(idx)
             is_bad = True
         if attention_col and attention_val is not None:
-            actual = str(row.get(attention_col, "")).strip()
-            if actual != str(attention_val).strip():
+            actual_raw = str(row.get(attention_col, "")).strip()
+            actual_num = _to_float(actual_raw)
+            if expected_num is not None and actual_num is not None:
+                matched = abs(actual_num - expected_num) < 1e-9
+            else:
+                matched = actual_raw == str(attention_val).strip()
+            if not matched:
                 attention_fail_rows.append(idx)
                 is_bad = True
         if not is_bad:
@@ -124,6 +150,7 @@ def run_survey_qc(
             complete_matrix.append([float(v) for v in parsed])  # type: ignore[arg-type]
 
     reliability: Dict[str, Any] = {
+        "scale_cols": list(cols),
         "items_count": len(cols),
         "complete_valid_n": len(complete_matrix),
         "cronbach_alpha": None,
@@ -152,8 +179,8 @@ def run_survey_qc(
             })
             if citc < 0.30:
                 low_citc.append(col)
-        alpha = (k / (k - 1)) * (1.0 - (sum(item_vars) / total_var)) if total_var > 0 else 0.0
-        reliability["cronbach_alpha"] = round(alpha, 4)
+        alpha = (k / (k - 1)) * (1.0 - (sum(item_vars) / total_var)) if total_var > 0 else None
+        reliability["cronbach_alpha"] = round(alpha, 4) if alpha is not None else None
         reliability["item_stats"] = item_stats
         reliability["low_citc_items"] = low_citc
 

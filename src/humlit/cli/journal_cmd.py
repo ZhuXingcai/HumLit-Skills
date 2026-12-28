@@ -107,8 +107,9 @@ def cmd_journal_check(args):
         ooxml_leaks = scan_docx_blind_leaks(fp)
         out["ooxml_leaks"] = ooxml_leaks
         if profile.get("anonymous") and ooxml_leaks:
-            high = [lk for lk in ooxml_leaks if lk.get("severity") == "error"]
-            out["anonymity"]["leaks"].extend(high)
+            out["anonymity"]["leaks"].extend(ooxml_leaks)
+            if isinstance(out.get("summary"), dict):
+                out["summary"]["leaks"] = len(out["anonymity"]["leaks"])
     if getattr(args, "check_ssot", False):
         from humlit.core.ooxml_audit import check_text_against_ssot
         project = getattr(args, "project", None)
@@ -121,13 +122,15 @@ def cmd_journal_check(args):
     if target_journal:
         from humlit.core.venues import annotate_venue_quality
         probe = annotate_venue_quality({"journal": str(target_journal)})
+        cas_warn = probe.get("cas_warning") if isinstance(probe.get("cas_warning"), dict) else {}
         out["venue_index_signals"] = {
             "query_journal": str(target_journal),
             "venue_tags": probe.get("venue_tags", []),
             "core_type": probe.get("core_type"),
             "is_warning": bool(probe.get("is_warning", False)),
-            "warning_reason": probe.get("warning_reason"),
-            "warning_history": probe.get("warning_history"),
+            "cas_warning": probe.get("cas_warning"),
+            "warning_reason": cas_warn.get("reason") or None,
+            "warning_history": probe.get("cas_warning_history"),
             "boundary_note": "离线索引匹配仅作投稿前风险提示，不构成期刊质量或录用决定。",
         }
 

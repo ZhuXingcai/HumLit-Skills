@@ -52,7 +52,7 @@ def state_dir(base: Path | None = None) -> Path:
         return direct
 
     git_root = _find_git_root(cwd)
-    if git_root is not None:
+    if git_root is not None and cwd != git_root:
         try:
             home = Path.home().resolve()
         except RuntimeError:
