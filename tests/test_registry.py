@@ -3,10 +3,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli.registry import COMMANDS, modules_for  # noqa: E402
+from humlit.cli.registry import COMMANDS, modules_for  # noqa: E402
 
 EXPECTED_COMMANDS = {
     "search", "batch-search", "trends", "citations",
@@ -34,7 +36,7 @@ def test_all_commands_registered():
 
 def test_modules_for_dedupes():
     mods = modules_for(["search", "batch-search", "trends"])
-    assert mods == ["cli.search_cmd"]
+    assert mods == ["humlit.cli.search_cmd"]
 
 
 def test_registry_values_are_strings_not_modules():

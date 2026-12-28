@@ -4,8 +4,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from smoke_test import classify_live_status, summarize_checks  # noqa: E402
 from verify_skill_architecture import (  # noqa: E402

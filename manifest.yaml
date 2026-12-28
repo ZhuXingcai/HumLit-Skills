@@ -1,5 +1,5 @@
 name: humlit-skills
-version: 1.0.2
+version: "2.0.0a1"
 description: >
   Single source of truth for Skill discovery routes, task fragments,
   commands, capability contracts, and on-demand references.
@@ -31,7 +31,7 @@ routing: {
     "fragment": "static/fragments/task/review-write.md",
     "commands": ["projects", "library", "review", "write", "validate", "topics"],
     "capabilities": ["session_analysis", "evidence_scaffolding"],
-    "references": ["references/workflows.md", "references/workflows/retrieval-and-writing.md", "references/workflows/revision-and-analysis.md", "references/error-codes.md"]
+    "references": ["references/workflows.md", "references/workflows/retrieval-and-writing.md", "references/workflows/revision-and-analysis.md", "references/standards/empirical-reporting-and-blind-review.md", "references/error-codes.md"]
   },
   "citation": {
     "triggers": ["参考文献、BibTeX、RIS、本机 Zotero 与题录导入导出"],
@@ -39,7 +39,7 @@ routing: {
     "fragment": "static/fragments/task/citation.md",
     "commands": ["cite", "export", "import", "zotero"],
     "capabilities": ["bibliography"],
-    "references": ["references/workflows.md", "references/workflows/retrieval-and-writing.md", "references/error-codes.md"]
+    "references": ["references/workflows.md", "references/workflows/retrieval-and-writing.md", "references/standards/gbt7714-citation.md", "references/error-codes.md"]
   },
   "docx": {
     "triggers": ["学术 Word、长文切片、实证制表、审稿返修与文档补丁"],
@@ -47,7 +47,7 @@ routing: {
     "fragment": "static/fragments/task/docx.md",
     "commands": ["read-paper", "pdf-meta", "write-docx", "patch-docx", "data-table", "rebuttal"],
     "capabilities": ["document_io", "empirical_tables", "peer_review_rebuttal"],
-    "references": ["references/workflows.md", "references/workflows/retrieval-and-writing.md", "references/workflows/revision-and-analysis.md", "references/environment.md", "references/error-codes.md"]
+    "references": ["references/workflows.md", "references/workflows/retrieval-and-writing.md", "references/workflows/revision-and-analysis.md", "references/standards/thesis-presentation-gbt7713.md", "references/environment.md", "references/error-codes.md"]
   },
   "format": {
     "triggers": ["论文格式 profile、检查与套用"],
@@ -55,7 +55,7 @@ routing: {
     "fragment": "static/fragments/task/format.md",
     "commands": ["format-profile", "format-check", "format-apply"],
     "capabilities": ["thesis_format"],
-    "references": ["references/error-codes.md"]
+    "references": ["references/standards/thesis-presentation-gbt7713.md", "references/error-codes.md"]
   },
   "blind-review": {
     "triggers": ["有边界的模拟盲审与送审信号"],
@@ -63,7 +63,7 @@ routing: {
     "fragment": "static/fragments/task/blind-review.md",
     "commands": ["review-rubric", "review-signals"],
     "capabilities": ["blind_review"],
-    "references": ["references/error-codes.md"]
+    "references": ["references/standards/empirical-reporting-and-blind-review.md", "references/error-codes.md"]
   },
   "source-citation": {
     "triggers": ["古籍、档案、方志、碑刻、报刊等史料引用"],
@@ -71,7 +71,7 @@ routing: {
     "fragment": "static/fragments/task/source-citation.md",
     "commands": ["cite-source-template", "cite-source"],
     "capabilities": ["historical_source_citation"],
-    "references": ["references/error-codes.md"]
+    "references": ["references/standards/humanities-chinese-citations.md", "references/error-codes.md"]
   },
   "polish": {
     "triggers": ["中文学术表达诊断与保原意润色"],
@@ -87,7 +87,7 @@ routing: {
     "fragment": "static/fragments/task/journal-fit.md",
     "commands": ["journal-profile", "journal-check"],
     "capabilities": ["journal_preflight"],
-    "references": ["references/error-codes.md"]
+    "references": ["references/standards/empirical-reporting-and-blind-review.md", "references/error-codes.md"]
   },
   "qual-coding": {
     "triggers": ["编码簿关键词或正则命中与共现统计"],
@@ -126,3 +126,7 @@ on_demand:
   configuration:  references/configuration.md
   interaction:    references/interaction-and-sessions.md
   sandbox:        static/core/sandbox-escalation.md
+  standards-gbt7714: references/standards/gbt7714-citation.md
+  standards-gbt7713: references/standards/thesis-presentation-gbt7713.md
+  standards-humanities-citations: references/standards/humanities-chinese-citations.md
+  standards-empirical-blind-review: references/standards/empirical-reporting-and-blind-review.md

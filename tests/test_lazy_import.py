@@ -4,8 +4,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 
 def _heavy_modules_after_dispatch(args):
@@ -15,7 +17,7 @@ def _heavy_modules_after_dispatch(args):
         "import sys; sys.argv = ['literature'] + %r;"
         "sys.path.insert(0, %r);"
         "import importlib;"
-        "from cli.registry import COMMANDS;"
+        "from humlit.cli.registry import COMMANDS;"
         "cmd = next((t for t in sys.argv[1:] if not t.startswith('-')), None);"
         "importlib.import_module(COMMANDS[cmd]).add_parser;"
         "print(chr(10).join(k for k in sys.modules if 'cnki' in k or 'selenium' in k))"
@@ -35,7 +37,7 @@ def test_openalex_execution_does_not_load_cnki_or_selenium():
     code = (
         "import argparse, contextlib, io, os, sys, tempfile;"
         "sys.path.insert(0, %r);"
-        "from cli import search_cmd;"
+        "from humlit.cli import search_cmd;"
         "search_cmd.search_openalex = lambda *a, **kw: [];"
         "parser = argparse.ArgumentParser();"
         "sub = parser.add_subparsers(dest='command');"
@@ -51,7 +53,7 @@ def test_openalex_execution_does_not_load_cnki_or_selenium():
         "ctx.__exit__(None, None, None);"
         "os.chdir(previous_cwd);"
         "tmp.cleanup();"
-        "print(chr(10).join(k for k in sys.modules if k.startswith('core.cnki') or k.startswith('selenium')))"
+        "print(chr(10).join(k for k in sys.modules if k.startswith('humlit.core.cnki') or k.startswith('selenium')))"
         % str(SCRIPTS)
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8")
@@ -86,12 +88,12 @@ def test_detail_command_lazy_imports_core_cnki(monkeypatch):
     import io
     from contextlib import redirect_stdout
 
-    from cli import cnki_cmd
-    import core.cnki
+    from humlit.cli import cnki_cmd
+    import humlit.core.cnki
 
     called = {}
     monkeypatch.setattr(
-        core.cnki, "get_detail",
+        humlit.core.cnki, "get_detail",
         lambda url: called.setdefault("url", url) or {"status": "ok"},
     )
     buf = io.StringIO()
@@ -99,4 +101,4 @@ def test_detail_command_lazy_imports_core_cnki(monkeypatch):
         cnki_cmd.cmd_detail(argparse.Namespace(url="https://kns.cnki.net/x"))
 
     assert called["url"] == "https://kns.cnki.net/x"
-    assert "core.cnki" in sys.modules
+    assert "humlit.core.cnki" in sys.modules

@@ -3,8 +3,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import argparse  # noqa: E402
 
@@ -19,7 +21,7 @@ def _build(modpath, cmd):
 
 
 def test_search_cmd_registers_parsers():
-    parser = _build("cli.search_cmd", "search")
+    parser = _build("humlit.cli.search_cmd", "search")
     ns = parser.parse_args(["search", "深度学习"])
     assert ns.command == "search"
     assert callable(ns.func)
@@ -27,7 +29,7 @@ def test_search_cmd_registers_parsers():
 
 
 def test_download_cmd_registers_parsers():
-    parser = _build("cli.download_cmd", "download")
+    parser = _build("humlit.cli.download_cmd", "download")
     ns = parser.parse_args(["download", "https://x.cnki.net/abc"])
     assert ns.command == "download"
     assert callable(ns.func)
@@ -37,7 +39,7 @@ def test_download_cmd_registers_parsers():
 
 
 def test_cnki_cmd_registers_parsers():
-    parser = _build("cli.cnki_cmd", "detail")
+    parser = _build("humlit.cli.cnki_cmd", "detail")
     ns = parser.parse_args(["detail", "https://x.cnki.net/abc"])
     assert ns.command == "detail"
     assert callable(ns.func)
@@ -50,7 +52,7 @@ def test_cnki_cmd_registers_parsers():
 
 
 def test_review_cmd_registers_parsers():
-    parser = _build("cli.review_cmd", "review")
+    parser = _build("humlit.cli.review_cmd", "review")
     for cmd in ["review", "write", "validate", "topics", "projects", "library"]:
         pass
     ns = parser.parse_args(["review", "--topic", "知识管理"])
@@ -69,7 +71,7 @@ def test_review_cmd_registers_parsers():
 
 
 def test_citation_cmd_registers_parsers():
-    parser = _build("cli.citation_cmd", "cite")
+    parser = _build("humlit.cli.citation_cmd", "cite")
     ns = parser.parse_args(["cite", "--style", "apa"])
     assert ns.command == "cite" and callable(ns.func)
     ns2 = parser.parse_args(["export", "--format", "bibtex"])
@@ -79,7 +81,7 @@ def test_citation_cmd_registers_parsers():
 
 
 def test_docx_cmd_registers_parsers():
-    parser = _build("cli.docx_cmd", "write-docx")
+    parser = _build("humlit.cli.docx_cmd", "write-docx")
     ns = parser.parse_args(["write-docx", "draft.md"])
     assert ns.command == "write-docx" and callable(ns.func)
     ns2 = parser.parse_args(["patch-docx", "a.docx", "--patch", "p.json"])
@@ -91,7 +93,7 @@ def test_docx_cmd_registers_parsers():
 
 
 def test_env_cmd_registers_parsers():
-    parser = _build("cli.env_cmd", "check")
+    parser = _build("humlit.cli.env_cmd", "check")
     ns = parser.parse_args(["check"])
     assert ns.command == "check" and callable(ns.func)
     ns2 = parser.parse_args(["clean-cache", "--all"])
@@ -101,7 +103,7 @@ def test_env_cmd_registers_parsers():
 
 
 def test_format_cmd_registers_parsers():
-    parser = _build("cli.format_cmd", "format-profile")
+    parser = _build("humlit.cli.format_cmd", "format-profile")
     ns = parser.parse_args(["format-profile", "--template"])
     assert ns.command == "format-profile" and callable(ns.func)
     ns2 = parser.parse_args(["format-check", "thesis.docx", "--profile", "p.json"])
@@ -112,7 +114,7 @@ def test_format_cmd_registers_parsers():
 
 
 def test_defense_cmd_registers_parsers():
-    parser = _build("cli.defense_cmd", "review-rubric")
+    parser = _build("humlit.cli.defense_cmd", "review-rubric")
     ns = parser.parse_args(["review-rubric", "--template"])
     assert ns.command == "review-rubric" and callable(ns.func)
     ns2 = parser.parse_args(["review-signals", "thesis.docx", "--rubric", "r.json"])
@@ -123,7 +125,7 @@ def test_defense_cmd_registers_parsers():
 
 
 def test_source_cmd_registers_parsers():
-    parser = _build("cli.source_cmd", "cite-source")
+    parser = _build("humlit.cli.source_cmd", "cite-source")
     ns = parser.parse_args(["cite-source", "entries.json"])
     assert ns.command == "cite-source" and callable(ns.func)
     assert ns.style == "both"
@@ -133,7 +135,7 @@ def test_source_cmd_registers_parsers():
 
 
 def test_polish_cmd_registers_parsers():
-    parser = _build("cli.polish_cmd", "polish-signals")
+    parser = _build("humlit.cli.polish_cmd", "polish-signals")
     ns = parser.parse_args(["polish-signals", "draft.md"])
     assert ns.command == "polish-signals" and callable(ns.func)
     ns2 = parser.parse_args(["polish-signals", "--stdin", "--max-sentence", "60"])
@@ -141,7 +143,7 @@ def test_polish_cmd_registers_parsers():
 
 
 def test_journal_cmd_registers_parsers():
-    parser = _build("cli.journal_cmd", "journal-profile")
+    parser = _build("humlit.cli.journal_cmd", "journal-profile")
     ns = parser.parse_args(["journal-profile", "--template"])
     assert ns.command == "journal-profile" and callable(ns.func)
     ns2 = parser.parse_args(["journal-check", "draft.docx", "--profile", "p.json"])
@@ -152,7 +154,7 @@ def test_journal_cmd_registers_parsers():
 
 
 def test_qual_cmd_registers_parsers():
-    parser = _build("cli.qual_cmd", "qual-codebook-template")
+    parser = _build("humlit.cli.qual_cmd", "qual-codebook-template")
     ns = parser.parse_args(["qual-codebook-template"])
     assert ns.command == "qual-codebook-template" and callable(ns.func)
     ns2 = parser.parse_args(["qual-code", "interview.md", "--codebook", "cb.json"])
@@ -163,7 +165,7 @@ def test_qual_cmd_registers_parsers():
 
 
 def test_theory_cmd_registers_parsers():
-    parser = _build("cli.theory_cmd", "theory-catalog")
+    parser = _build("humlit.cli.theory_cmd", "theory-catalog")
     ns = parser.parse_args(["theory-catalog", "--discipline", "社会学"])
     assert ns.command == "theory-catalog" and callable(ns.func)
     assert ns.discipline == "社会学"

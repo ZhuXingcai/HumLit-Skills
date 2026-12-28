@@ -20,7 +20,7 @@
 | 搜索（多关键词） | CNKI 专属用 `batch-search`；其他逐组 `search --source api --async-search --append` | 逐组 `search --source api --async-search --append` |
 | 多概念精准定位（需要 A 且 B） | 高级检索多条件 `search "" --condition "字段\|逻辑\|匹配\|值"`（可重复，最多 10 条）；跨字段布尔/位置限定用 `search "" --professional "表达式"` | API 源不支持布尔检索式，逐组检索后由 Agent 交叉比对 |
 | 按作者/期刊搜 | `search --author / --journal` | 同上加 `--source`（DBLP 适合计算机领域作者搜索） |
-| 核心期刊 | 加 `--core`（读 [core-journals.md](../../../references/core-journals.md)） | API 源无核心期刊筛选 |
+| 核心期刊 | 加 `--core`（读 [core-journals.md](../../../references/core-journals.md)） | 支持离线 `--core SCI,SSCI,AHCI,ESCI,CCF-A/B/C` 与 `--exclude-warning` 剔除中科院预警刊 |
 | 引文网络 | `citations <DOI>` | 同左（不依赖知网） |
 | 趋势分析 | `trends`（基于 session） | 同左 |
 
@@ -30,14 +30,14 @@
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `search "词"` | 单关键词搜索 | `--source` (cnki/openalex/semantic/arxiv/nssd/dblp/api/all；base 仅实验性显式调用) `--core` `--doc-type` `--field` `--author` `--journal` `--condition` `--professional` `--match` `--cross-language` `--year-from` `--year-to` `--sort` `--pages` `--limit` `--cite-enrich` `--export` `--output` `--download` `--download-dir` `--download-top-n` `--download-file-format` `--download-fallback-format`（别名 `--fallback-format`）`--download-citation-style` `--download-report-output` `--append` `--project` `--author-filter` `--journal-filter` `--field-of-study` `--page` `--enable-fallback` `--async-search` |
-| `batch-search "词1" "词2"` | 多关键词搜索 | `--query-file` `--core` `--doc-type` `--field` `--author` `--journal` `--year-from` `--year-to` `--sort` `--pages` `--export` `--output` `--append` `--project` |
+| `search "词"` | 单关键词搜索 | `--source` (cnki/openalex/semantic/arxiv/nssd/dblp/api/all；base 仅实验性显式调用) `--core` `--exclude-warning` `--doc-type` `--field` `--author` `--journal` `--condition` `--professional` `--match` `--cross-language` `--year-from` `--year-to` `--sort` `--pages` `--limit` `--cite-enrich` `--export` `--output` `--download` `--download-dir` `--download-top-n` `--download-file-format` `--download-fallback-format`（别名 `--fallback-format`）`--download-citation-style` `--download-report-output` `--append` `--project` `--author-filter` `--journal-filter` `--field-of-study` `--page` `--enable-fallback` `--async-search` |
+| `batch-search "词1" "词2"` | 多关键词搜索 | `--query-file` `--core` `--doc-type` `--field` `--author` `--journal` `--match` `--cross-language` `--year-from` `--year-to` `--sort` `--pages` `--export` `--output` `--append` `--project` |
 | `citations "DOI/URL"` | 引文网络分析 | `--direction citing/cited/both` `--limit` |
 | `trends` | 研究趋势分析（基于会话） | `--project` |
 
 ## 参数详解
 
-`--core` 接收知网侧边栏精确选项名（逗号分隔）：`北大核心,CSSCI,AMI,WJCI,CSCD,EI`
+`--core` 接收知网侧边栏精确选项名（逗号分隔）：`北大核心,CSSCI,AMI,WJCI,CSCD,EI`；英文 API 源同时支持离线国际核心筛查：`SCI,SSCI,AHCI,ESCI,CCF,CCF-A,CCF-B,CCF-C` 及 `--exclude-warning`（剔除中科院预警名单期刊；离线 30,300+ ISSN 索引仅作筛选信号，不代表官方最新认定）。
 Agent 负责将用户意图翻译为选项名，详见 [核心期刊知识](../../../references/core-journals.md)。
 `--core` 使用规则：**仅在用户明确要求核心期刊时添加**。用户未提"核心""CSSCI""C刊"等词时不主动加，避免过滤掉有价值的非核心文献。
 

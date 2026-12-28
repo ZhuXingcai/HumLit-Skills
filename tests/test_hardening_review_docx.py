@@ -8,12 +8,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli import review_cmd  # noqa: E402
-from cli._common import _write_docx_from_markdown  # noqa: E402
-from cli.docx_cmd import cmd_read_paper  # noqa: E402
+from humlit.cli import review_cmd  # noqa: E402
+from humlit.cli._common import _write_docx_from_markdown  # noqa: E402
+from humlit.cli.docx_cmd import cmd_read_paper  # noqa: E402
 
 
 def test_cross_domain_review_uses_corpus_terms_instead_of_communication_labels():

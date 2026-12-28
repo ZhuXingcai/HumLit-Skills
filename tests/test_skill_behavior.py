@@ -6,10 +6,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli.registry import COMMANDS  # noqa: E402
+from humlit.cli.registry import COMMANDS  # noqa: E402
 
 
 def _cases():
@@ -43,10 +45,10 @@ def test_positive_routing_cases_match_router_and_registry():
 
 def test_skill_frontmatter_exposes_all_positive_intents_and_negative_boundary():
     text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-    frontmatter = text.split("---", 2)[1]
+    frontmatter = " ".join(text.split("---", 2)[1].split())
     required_terms = [
         "文献",
-        "下载论文",
+        "下载",
         "文献综述",
         "引用",
         "Word",
@@ -61,7 +63,7 @@ def test_skill_frontmatter_exposes_all_positive_intents_and_negative_boundary():
     for term in required_terms:
         assert term in frontmatter
     assert "general web search" in frontmatter
-    assert "code documentation" in frontmatter
+    assert "code doc" in frontmatter
 
 
 def test_v115_semantic_self_review_is_complete_but_not_independent():

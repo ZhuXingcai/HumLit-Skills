@@ -11,12 +11,14 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-import core.cnki  # noqa: E402
-from cli.cnki_cmd import cmd_auth_cnki  # noqa: E402
-from core.cnki import driver  # noqa: E402
+import humlit.core.cnki  # noqa: E402
+from humlit.cli.cnki_cmd import cmd_auth_cnki  # noqa: E402
+from humlit.core.cnki import driver  # noqa: E402
 
 
 class FakeDriver:
@@ -273,7 +275,7 @@ class CnkiAuthFlowTests(unittest.TestCase):
 
     def test_cmd_auth_cnki_outputs_json_and_passes_generic_options(self):
         with patch.object(
-            core.cnki,
+            humlit.core.cnki,
             "authenticate_cnki",
             return_value={
                 "status": "success",

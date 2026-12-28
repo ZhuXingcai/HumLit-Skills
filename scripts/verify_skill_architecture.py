@@ -15,10 +15,13 @@ from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli.registry import COMMANDS  # noqa: E402
+from humlit.cli.registry import COMMANDS  # noqa: E402
+from humlit.core._integrity import normalized_text_sha256  # noqa: E402
 from generate_skill_index import (  # noqa: E402
     GeneratedIndexError,
     ManifestIndex,
@@ -46,8 +49,7 @@ def _relative_path(path: Path, root: Path) -> str:
 
 
 def _text_sha256(path: Path) -> str:
-    text = path.read_text(encoding="utf-8")
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return normalized_text_sha256(path)
 
 
 def validate_context_budget(
@@ -355,9 +357,12 @@ def _validate_cases(
             errors.append(
                 f"routing case {case.get('id')} command mismatches manifest"
             )
-    expected = {"positive": 24, "negative": 12, "ambiguous": 12}
-    if counts != expected:
-        errors.append(f"routing case distribution is {counts}, expected {expected}")
+    minimums = {"positive": 24, "negative": 12, "ambiguous": 12}
+    for kind, minimum in minimums.items():
+        if counts.get(kind, 0) < minimum:
+            errors.append(
+                f"routing case count for {kind} is {counts.get(kind, 0)}, expected >= {minimum}"
+            )
     return errors, counts
 
 
@@ -369,8 +374,16 @@ def _validate_independent_evaluation(root: Path) -> List[str]:
     errors = []
     if summary.get("independent_evaluator") is not True:
         errors.append("routing evaluation is not independent")
-    if summary.get("cases") != 48:
-        errors.append("independent routing evaluation must cover 48 cases")
+    cases_data = json.loads(
+        (root / "evals" / "skill-routing-cases.json").read_text(encoding="utf-8")
+    )
+    expected_cases = len(cases_data.get("cases", [])) + len(
+        cases_data.get("extended_cases", [])
+    )
+    if summary.get("cases") != expected_cases:
+        errors.append(
+            f"independent routing evaluation must cover {expected_cases} cases"
+        )
     for field, minimum in (
         ("trigger_accuracy", 1.0),
         ("fragment_accuracy", 1.0),
@@ -399,8 +412,33 @@ def _validate_independent_evaluation(root: Path) -> List[str]:
     return errors
 
 
+def _validate_skill_frontmatter(skill_path: Path) -> List[str]:
+    text = skill_path.read_text(encoding="utf-8")
+    match = re.match(r"^---\n(.*?)\n---\n", text.replace("\r\n", "\n"), re.S)
+    if not match:
+        return ["SKILL.md is missing YAML frontmatter"]
+    fm = match.group(1)
+    errors: List[str] = []
+    if not re.search(r"^license:\s*\S+", fm, re.M):
+        errors.append("SKILL.md frontmatter missing top-level license")
+    if not re.search(r"^compatibility:\s*\S+", fm, re.M):
+        errors.append("SKILL.md frontmatter missing top-level compatibility")
+    meta_match = re.search(r"^metadata:\n((?:  .+\n?)+)", fm, re.M)
+    if not meta_match:
+        errors.append("SKILL.md frontmatter missing metadata block")
+    else:
+        meta_block = meta_match.group(1)
+        if re.search(r"^    \S", meta_block, re.M):
+            errors.append("SKILL.md metadata must be flat string map (no nested dicts)")
+        ver_match = re.search(r'^  version:\s*(.+)$', meta_block, re.M)
+        if not ver_match or not ver_match.group(1).strip().startswith('"'):
+            errors.append("SKILL.md metadata.version must be a quoted string")
+    return errors
+
+
 def validate_repository(root: Path = ROOT) -> ValidationReport:
     errors: List[str] = []
+    errors.extend(_validate_skill_frontmatter(root / "SKILL.md"))
     manifest = load_manifest(root / "manifest.yaml")
     capability_commands = _capabilities(root)
     errors.extend(_validate_routes(root, manifest, capability_commands))

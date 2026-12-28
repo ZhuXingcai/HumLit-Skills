@@ -5,14 +5,16 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 pytest.importorskip("docx")
 
-from core.thesis_format import profile as P  # noqa: E402
-from core.thesis_format import apply as A  # noqa: E402
-from core.thesis_format import inspect as I  # noqa: E402
+from humlit.core.thesis_format import profile as P  # noqa: E402
+from humlit.core.thesis_format import apply as A  # noqa: E402
+from humlit.core.thesis_format import inspect as I  # noqa: E402
 
 
 def _make_docx(path):

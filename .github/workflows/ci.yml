@@ -45,11 +45,31 @@ jobs:
       - name: Verify HumLit CLI identity
         run: humlit --version
 
+      - name: Verify wheel includes venue index and isolated top-level namespace
+        shell: bash
+        run: >-
+          python -c "import pathlib, tempfile, zipfile, subprocess, sys;
+          d = tempfile.mkdtemp();
+          subprocess.check_call([sys.executable, '-m', 'pip', 'wheel', '--no-deps', '--wheel-dir', d, '.']);
+          w = next(pathlib.Path(d).glob('*.whl'));
+          zf = zipfile.ZipFile(w);
+          names = set(zf.namelist());
+          assert 'humlit/core/data/venue_index.json.gz' in names, 'missing venue_index.json.gz';
+          tl = [n for n in names if n.endswith('top_level.txt')];
+          assert tl and zf.read(tl[0]).decode().strip() == 'humlit', tl;
+          print('wheel ok:', w.name)"
+
       - name: Run tests
         run: python -m pytest -q
 
+      - name: Verify skill architecture and context budget
+        run: python scripts/verify_skill_architecture.py
+
       - name: Verify release metadata and CLI
-        run: python scripts/verify_release.py --version 1.0.2
+        shell: bash
+        run: |
+          VERSION=$(python -c "import re, pathlib; print(re.search(r'^version\s*=\s*\"([^\"]+)\"', pathlib.Path('pyproject.toml').read_text(encoding='utf-8'), re.M).group(1))")
+          python scripts/verify_release.py --version "$VERSION" --require-independent-routing-eval
 
       - name: Run offline end-to-end smoke
         run: python scripts/smoke_test.py --mode offline

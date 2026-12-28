@@ -5,11 +5,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli.registry import COMMANDS  # noqa: E402
-from core.workflows import WORKFLOW_TEMPLATES  # noqa: E402
+from humlit.cli.registry import COMMANDS  # noqa: E402
+from humlit.core.workflows import WORKFLOW_TEMPLATES  # noqa: E402
 
 
 CONTRACT = ROOT / "evals" / "capability-contract.json"
@@ -69,5 +71,5 @@ def test_experimental_and_agent_assisted_boundaries_are_explicit():
 def test_removed_citation_suggestion_is_not_advertised_as_executable_workflow():
     assert "citation_suggestion" not in WORKFLOW_TEMPLATES
 
-    env_source = (SCRIPTS / "cli" / "env_cmd.py").read_text(encoding="utf-8")
+    env_source = (SRC / "humlit" / "cli" / "env_cmd.py").read_text(encoding="utf-8")
     assert '"citation_suggestion": {' not in env_source

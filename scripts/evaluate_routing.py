@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,14 @@ from typing import Any, Dict, Iterable
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from humlit.core._integrity import (  # noqa: E402
+    normalized_text_sha256,
+    normalized_text_sha256_str,
+)
 
 
 def _routing_cases(data: Dict[str, Any]) -> list:
@@ -31,7 +40,7 @@ def _portable_path(path: Path) -> str:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return normalized_text_sha256(path)
 
 
 def _atomic_json_write(path: Path, data: Dict[str, Any]) -> None:
@@ -42,7 +51,7 @@ def _atomic_json_write(path: Path, data: Dict[str, Any]) -> None:
         dir=str(path.parent),
     )
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(data, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
             handle.flush()
@@ -64,9 +73,9 @@ def build_evaluation_request(
     rubric_path: Path,
     output_path: Path,
 ) -> Dict[str, Any]:
-    skill_text = skill_path.read_text(encoding="utf-8")
-    cases_text = cases_path.read_text(encoding="utf-8")
-    rubric_text = rubric_path.read_text(encoding="utf-8")
+    skill_text = skill_path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    cases_text = cases_path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    rubric_text = rubric_path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
     cases = json.loads(cases_text)
     request = {
         "schema_version": 1,
@@ -145,15 +154,15 @@ def validate_external_results(
     inputs = request.get("inputs") or {}
     payload = request.get("payload") or {}
     payload_hashes = {
-        "skill_sha256": hashlib.sha256(
-            str(payload.get("skill_markdown", "")).encode("utf-8")
-        ).hexdigest(),
-        "cases_sha256": hashlib.sha256(
-            str(payload.get("cases_json", "")).encode("utf-8")
-        ).hexdigest(),
-        "rubric_sha256": hashlib.sha256(
-            str(payload.get("rubric_markdown", "")).encode("utf-8")
-        ).hexdigest(),
+        "skill_sha256": normalized_text_sha256_str(
+            str(payload.get("skill_markdown", ""))
+        ),
+        "cases_sha256": normalized_text_sha256_str(
+            str(payload.get("cases_json", ""))
+        ),
+        "rubric_sha256": normalized_text_sha256_str(
+            str(payload.get("rubric_markdown", ""))
+        ),
     }
     if any(
         payload_hashes[key] != inputs.get(key)
@@ -193,7 +202,7 @@ def validate_external_results(
         "inputs": inputs,
         "request_sha256": _sha256(request_path),
         "results_sha256": _sha256(results_path),
-        "artifact": str(results_path),
+        "artifact": _portable_path(results_path),
         "cases": len(cases),
         "trigger_accuracy": trigger_correct / len(cases) if cases else 0,
         "fragment_accuracy": (

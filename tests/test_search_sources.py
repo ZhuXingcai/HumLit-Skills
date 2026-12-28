@@ -12,12 +12,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core import search  # noqa: E402
-from core import search_async  # noqa: E402
-from cli import search_cmd  # noqa: E402
+from humlit.core import search  # noqa: E402
+from humlit.core import search_async  # noqa: E402
+from humlit.cli import search_cmd  # noqa: E402
 
 
 def test_semantic_alias_uses_semantic_scholar_fallback_chain(monkeypatch):
@@ -183,9 +185,9 @@ def test_cnki_failure_diagnostics_are_preserved_in_all_source_status(monkeypatch
     ):
         monkeypatch.setattr(search_cmd, name, lambda *args, **kwargs: [])
 
-    import core.cnki
+    import humlit.core.cnki
     monkeypatch.setattr(
-        core.cnki,
+        humlit.core.cnki,
         "search_cnki",
         lambda **kwargs: [{
             "status": "error",
@@ -219,9 +221,9 @@ def test_cnki_single_source_failure_includes_source_status(monkeypatch, tmp_path
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(search_cmd, "_cnki_cache_get", lambda args: None)
-    import core.cnki
+    import humlit.core.cnki
     monkeypatch.setattr(
-        core.cnki,
+        humlit.core.cnki,
         "search_cnki",
         lambda **kwargs: [{
             "status": "error",

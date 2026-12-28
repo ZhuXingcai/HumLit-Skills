@@ -5,11 +5,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core import journal_fit as JF  # noqa: E402
-from core.thesis_format.inspect import inspect_markdown  # noqa: E402
+from humlit.core import journal_fit as JF  # noqa: E402
+from humlit.core.thesis_format.inspect import inspect_markdown  # noqa: E402
 
 
 def _body_only_profile(max_chars=20):

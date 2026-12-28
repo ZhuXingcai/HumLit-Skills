@@ -11,12 +11,14 @@ from docx import Document
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli import citation_cmd, cnki_cmd, docx_cmd, journal_cmd, research_cmd  # noqa: E402
-from core import formatter, venues  # noqa: E402
-from core.zotero import read_zotero_sqlite  # noqa: E402
+from humlit.cli import citation_cmd, cnki_cmd, docx_cmd, journal_cmd, research_cmd  # noqa: E402
+from humlit.core import formatter, venues  # noqa: E402
+from humlit.core.zotero import read_zotero_sqlite  # noqa: E402
 
 
 def _create_mock_zotero_db(root: Path) -> Path:
@@ -127,7 +129,7 @@ def test_cite_author_year_chinese_econ_and_markdown_rewrite(tmp_path: Path, monk
         {"title": "数字经济与高质量发展", "authors": "赵涛; 张智", "journal": "管理世界", "year": 2020, "issue": "10", "pages": "65-76"},
         {"title": "Digital Humanities Methods", "authors": "John Smith", "journal": "Digital Scholarship", "year": 2023, "volume": "38", "issue": "2", "pages": "100-115"},
     ]
-    from cli._common import _save_session
+    from humlit.cli._common import _save_session
     _save_session(papers, project="cite_test")
 
     ay = formatter.generate_reference_list(papers, "gbt7714-author-year")

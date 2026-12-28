@@ -12,12 +12,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core.cnki import search as search_module  # noqa: E402
-from core.cnki.query import CnkiCondition  # noqa: E402
-from core.cnki.search import (  # noqa: E402
+from humlit.core.cnki import search as search_module  # noqa: E402
+from humlit.core.cnki.query import CnkiCondition  # noqa: E402
+from humlit.core.cnki.search import (  # noqa: E402
     CnkiRetrievalError,
     _professional_search,
     _read_total_hits,

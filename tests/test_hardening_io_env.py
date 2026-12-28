@@ -12,12 +12,14 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli import download_cmd, env_cmd  # noqa: E402
-from core import cnki  # noqa: E402
-from core.cnki.download import _parse_bibtex_export  # noqa: E402
+from humlit.cli import download_cmd, env_cmd  # noqa: E402
+from humlit.core import cnki  # noqa: E402
+from humlit.core.cnki.download import _parse_bibtex_export  # noqa: E402
 
 
 def test_bibtex_parser_handles_nested_braces_quotes_and_macros():
@@ -106,8 +108,8 @@ def test_check_fix_does_not_run_pip_install(monkeypatch, tmp_path):
 def test_macos_browser_detection_is_shared_by_check_and_driver(
     monkeypatch, tmp_path
 ):
-    from core import config
-    from core.cnki import driver
+    from humlit.core import config
+    from humlit.core.cnki import driver
 
     chrome = tmp_path / "Google Chrome"
     chrome.write_text("", encoding="utf-8")
@@ -131,8 +133,8 @@ def test_macos_browser_detection_is_shared_by_check_and_driver(
 
 
 def test_macos_browser_detection_falls_back_to_path(monkeypatch):
-    from core import config
-    from core.cnki import driver
+    from humlit.core import config
+    from humlit.core.cnki import driver
 
     chrome = "/opt/homebrew/bin/google-chrome"
     monkeypatch.setattr(env_cmd.sys, "platform", "darwin")
@@ -157,7 +159,7 @@ def test_macos_browser_detection_falls_back_to_path(monkeypatch):
 def test_cnki_network_check_can_be_explicitly_skipped(monkeypatch):
     import urllib.request
 
-    from core.cnki import driver
+    from humlit.core.cnki import driver
 
     monkeypatch.setenv("HUMLIT_SKIP_NETWORK_CHECK", "1")
     monkeypatch.setattr(
@@ -172,7 +174,7 @@ def test_cnki_network_check_can_be_explicitly_skipped(monkeypatch):
 
 
 def test_cnki_driver_prefers_explicit_path(monkeypatch, tmp_path):
-    from core.cnki import driver
+    from humlit.core.cnki import driver
 
     executable = tmp_path / "chromedriver"
     executable.write_text("", encoding="utf-8")
@@ -186,7 +188,7 @@ def test_driver_check_accepts_selenium_manager_on_demand(
 ):
     from selenium.webdriver.common.selenium_manager import SeleniumManager
 
-    from core.cnki import driver
+    from humlit.core.cnki import driver
 
     manager = tmp_path / "selenium-manager"
     manager.write_text("", encoding="utf-8")

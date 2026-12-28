@@ -1,3 +1,11 @@
+# Cross-platform line-ending contract: LF everywhere except Windows scripts.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.gz binary
+*.docx binary
+*.pdf binary
+
 # Trellis: append-only developer journals should merge cleanly across
 # parallel sessions/worktrees — each session only appends a new block, so
 # there is nothing to actually conflict on.

@@ -7,11 +7,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli import env_cmd  # noqa: E402
-from core.workflows import render_workflow_argv  # noqa: E402
+from humlit.cli import env_cmd  # noqa: E402
+from humlit.core.workflows import render_workflow_argv  # noqa: E402
 
 
 def test_render_workflow_argv_uses_positional_search_query():

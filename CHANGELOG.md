@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.0a1
+
+Milestone M1 of the `v2.0` architecture refactor (`docs/adr/0002-v2-multihost-thin-harness.md`):
+
+- **Packaging & Namespace**: Migrated `scripts/cli/` and `scripts/core/` into `src/humlit/{cli,core}` (keeping `scripts/literature.py` as a backward-compatible shim), fixed `top_level.txt` to expose only `humlit`, added `[tool.setuptools.package-data]` so `venue_index.json.gz` ships inside wheels, moved `selenium` to optional `[cnki]`/`[all]`/`[dev]` extras, and added `src/**` triggers to `platform-adversarial.yml`.
+- **Cross-Platform Integrity & CI Gates**: Added `.gitattributes` LF line-ending contract, unified `normalized_text_sha256` across `evaluate_routing.py`, `verify_release.py`, and `verify_skill_architecture.py`, enforced `newline="\n"` on index/JSON writers, fixed portable artifact paths, expanded `verify_release.py` to 6-way PEP 440 version lockstep (including `CHANGELOG.md`) consuming `architecture-independent-summary.json`, un-hardcoded the 48-case routing limit, and added `verify_skill_architecture.py`, dynamic version verification, and wheel asset checking to `ci.yml`.
+- **Spec & Documentation Sync**: Moved `compatibility` to a top-level string in `SKILL.md`, added top-level `license: MIT`, quoted `metadata.version`, exposed v1.1 capabilities in `SKILL.md` `description`, and synced `search.md`, `journal-fit.md`, `download.md`, and `core-journals.md`. Added Pillar 1 official academic standards (`references/standards/*.md`) and `ADR-0001`/`ADR-0002`.
+- **P0 Functional Bugfixes**:
+  - Fixed `docx_cmd.py` skipping Word's first user footnote (`id="1"`) and `type="normal"`.
+  - Fixed `cnki_cmd.py` `read-detail --top-n` truncating unpicked papers from `session.json`.
+  - Upgraded `zotero.py` to SQLite Online Backup API snapshots, native Zotero 7/8 `citationKey`, `fieldsCombined`, `creatorTypes`, `deletedCollections`, and user-library isolation.
+  - Hardened `cnki/driver.py` captcha visibility check (bounding rect/computed style) and made the legacy hardcoded User-Agent opt-in.
+  - Bounded `paths.py` upward `.humlit/` discovery to the enclosing Git repo (with `HUMLIT_STATE_DIR` override) and isolated `env_cmd.py` `clean-cache --all` from ledger files/dirs.
+  - Added OpenAlex `OPENALEX_API_KEY` Bearer header support, `is_retracted` field propagation, and guard against `filter=is_retracted:false`.
+
 ## Unreleased
 
 ### Local Library, Long-Document Slicing, Offline Venue Screening & Writing Tools

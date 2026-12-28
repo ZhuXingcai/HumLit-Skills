@@ -10,13 +10,15 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core.formatter import format_apa, format_chicago, format_gbt7714, format_mla, generate_reference_list  # noqa: E402
-import core.cnki  # noqa: E402
-from cli._common import build_download_report  # noqa: E402
-from cli.download_cmd import cmd_batch_download  # noqa: E402
+from humlit.core.formatter import format_apa, format_chicago, format_gbt7714, format_mla, generate_reference_list  # noqa: E402
+import humlit.core.cnki  # noqa: E402
+from humlit.cli._common import build_download_report  # noqa: E402
+from humlit.cli.download_cmd import cmd_batch_download  # noqa: E402
 
 
 class FormatterAndDownloadReportTests(unittest.TestCase):
@@ -168,7 +170,7 @@ class FormatterAndDownloadReportTests(unittest.TestCase):
                 "errors": None,
             }
 
-        with patch.object(core.cnki, "batch_download_cnki", side_effect=fake_batch_download_cnki):
+        with patch.object(humlit.core.cnki, "batch_download_cnki", side_effect=fake_batch_download_cnki):
             out = io.StringIO()
             with redirect_stdout(out):
                 cmd_batch_download(

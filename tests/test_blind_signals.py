@@ -3,12 +3,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core.blind_review import rubric as R  # noqa: E402
-from core.blind_review import signals as S  # noqa: E402
-from core.thesis_format.model import DocModel, Heading  # noqa: E402
+from humlit.core.blind_review import rubric as R  # noqa: E402
+from humlit.core.blind_review import signals as S  # noqa: E402
+from humlit.core.thesis_format.model import DocModel, Heading  # noqa: E402
 
 
 def _model():

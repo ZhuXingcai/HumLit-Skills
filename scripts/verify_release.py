@@ -15,11 +15,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli._common import __version__  # noqa: E402
-from cli.registry import COMMANDS  # noqa: E402
+from humlit.cli._common import __version__  # noqa: E402
+from humlit.cli.registry import COMMANDS  # noqa: E402
+from humlit.core._integrity import normalized_text_sha256  # noqa: E402
+
+_PEP440_RE = r"[0-9]+(?:\.[0-9]+)+(?:(?:a|b|rc)[0-9]+)?"
 
 
 def _routing_cases() -> list:
@@ -43,10 +48,11 @@ def _version_from(pattern: str, path: Path) -> str:
 def verify_versions(expected: str) -> None:
     versions = {
         "runtime": __version__,
-        "SKILL.md": _version_from(r"^\s+version:\s*([0-9.]+)\s*$", ROOT / "SKILL.md"),
-        "manifest.yaml": _version_from(r"^version:\s*([0-9.]+)\s*$", ROOT / "manifest.yaml"),
-        "pyproject.toml": _version_from(r'^version\s*=\s*"([0-9.]+)"\s*$', ROOT / "pyproject.toml"),
-        "literature.py": _version_from(r"\(v([0-9.]+)\)", SCRIPTS / "literature.py"),
+        "SKILL.md": _version_from(rf'^\s+version:\s*"?({_PEP440_RE})"?\s*$', ROOT / "SKILL.md"),
+        "manifest.yaml": _version_from(rf'^version:\s*"?({_PEP440_RE})"?\s*$', ROOT / "manifest.yaml"),
+        "pyproject.toml": _version_from(rf'^version\s*=\s*"({_PEP440_RE})"\s*$', ROOT / "pyproject.toml"),
+        "literature.py": _version_from(rf"\(v({_PEP440_RE})\)", SCRIPTS / "literature.py"),
+        "CHANGELOG.md": _version_from(rf"^##\s+({re.escape(expected)})\b", ROOT / "CHANGELOG.md"),
     }
     mismatches = {name: value for name, value in versions.items() if value != expected}
     if mismatches:
@@ -64,7 +70,7 @@ def verify_identity() -> str:
         "SKILL.md": "name: humlit-skills",
         "manifest.yaml": "name: humlit-skills",
         "pyproject.toml": 'name = "humlit-skills"',
-        "console command": 'humlit = "literature:main"',
+        "console command": 'humlit = "humlit.main:main"',
         "setup repository": "ZhuXingcai/HumLit-Skills",
         "MIT license": "MIT License",
         "HumLit copyright": "HumLit Skills Contributors",
@@ -162,7 +168,7 @@ def verify_router() -> None:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return normalized_text_sha256(path)
 
 
 def verify_routing_evaluation(
@@ -171,14 +177,14 @@ def verify_routing_evaluation(
     require_independent: bool = False,
 ) -> str:
     results_dir = ROOT / "evals" / "results"
-    independent_path = (
-        results_dir / f"v{expected}-independent-summary.json"
-    )
-    summary_path = (
-        independent_path
-        if independent_path.exists()
-        else results_dir / f"v{expected}-summary.json"
-    )
+    candidates = [
+        results_dir / f"v{expected}-independent-summary.json",
+        results_dir / "architecture-independent-summary.json",
+        results_dir / f"v{expected}-summary.json",
+    ]
+    summary_path = next((p for p in candidates if p.exists()), None)
+    if summary_path is None:
+        raise AssertionError(f"no routing evaluation summary found for {expected}")
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     if not summary.get("independent_evaluator"):
         if require_independent:

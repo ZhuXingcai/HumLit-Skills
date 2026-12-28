@@ -5,12 +5,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 
 def test_inspect_markdown_extracts_structure():
-    from core.thesis_format import inspect as I
+    from humlit.core.thesis_format import inspect as I
     md = (
         "# 摘要\n本文研究[1]。\n\n"
         "# 目录\n第一章 引言\n\n"
@@ -50,7 +52,7 @@ def test_inspect_docx_reads_styles(tmp_path):
     fp = tmp_path / "t.docx"
     doc.save(str(fp))
 
-    from core.thesis_format import inspect as I
+    from humlit.core.thesis_format import inspect as I
     m = I.inspect_docx(str(fp))
     assert m.body_font_cjk == "宋体"
     assert m.body_font_latin == "Times New Roman"

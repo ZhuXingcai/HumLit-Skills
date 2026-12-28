@@ -5,12 +5,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
+SRC = ROOT / "src"
 FIXTURES = Path(__file__).parent / "fixtures"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core import search  # noqa: E402
-from core.cnki import search as cnki_search  # noqa: E402
+from humlit.core import search  # noqa: E402
+from humlit.core.cnki import search as cnki_search  # noqa: E402
 from selenium.common.exceptions import NoSuchElementException  # noqa: E402
 
 
@@ -62,7 +64,7 @@ def test_semantic_scholar_contract_fixture(monkeypatch, tmp_path):
         return _json_fixture("semantic_scholar_response.json")
 
     monkeypatch.setenv("SEMANTIC_SCHOLAR_API_KEY", "test-key")
-    from core import config
+    from humlit.core import config
     config.reset()
     monkeypatch.setattr(
         search,
@@ -200,7 +202,7 @@ def test_cnki_empty_query_validates_before_external_checks(monkeypatch):
 
 
 def test_cnki_driver_provision_failure_is_structured(monkeypatch):
-    from core.cnki.driver import DriverStartupError
+    from humlit.core.cnki.driver import DriverStartupError
 
     monkeypatch.setattr(
         cnki_search,
@@ -247,7 +249,7 @@ def test_cnki_result_page_distinguishes_verified_empty_from_retry_page():
 
 
 def test_cnki_security_failure_preserves_structured_diagnostics(monkeypatch):
-    from core.cnki.driver import CnkiSecurityError
+    from humlit.core.cnki.driver import CnkiSecurityError
 
     fake = type(
         "Driver",
@@ -293,7 +295,7 @@ def test_cnki_security_failure_preserves_structured_diagnostics(monkeypatch):
 
 
 def test_cnki_batch_startup_security_failure_preserves_error_code(monkeypatch):
-    from core.cnki.driver import CnkiSecurityError
+    from humlit.core.cnki.driver import CnkiSecurityError
 
     fake = type(
         "Driver",

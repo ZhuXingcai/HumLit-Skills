@@ -84,8 +84,10 @@ def test_installed_entrypoint_works_outside_checkout(tmp_path):
     removed_entrypoint = "scholar" + "-kit"
 
     result, stdout, stderr = _run_cli("--version", cwd=cwd)
+    from humlit.cli._common import __version__
+
     assert result.returncode == 0, stderr
-    assert stdout.strip() == "humlit 1.0.2"
+    assert stdout.strip() == f"humlit {__version__}"
     assert stderr == ""
     assert shutil.which(removed_entrypoint) is None
 

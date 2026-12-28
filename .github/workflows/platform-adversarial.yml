@@ -6,12 +6,14 @@ on:
     paths:
       - ".github/workflows/platform-adversarial.yml"
       - "pyproject.toml"
+      - "src/**"
       - "scripts/**"
       - "tests/test_platform_adversarial.py"
   pull_request:
     paths:
       - ".github/workflows/platform-adversarial.yml"
       - "pyproject.toml"
+      - "src/**"
       - "scripts/**"
       - "tests/test_platform_adversarial.py"
   workflow_dispatch:

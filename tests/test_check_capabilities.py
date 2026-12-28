@@ -9,10 +9,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli import env_cmd  # noqa: E402
+from humlit.cli import env_cmd  # noqa: E402
 
 
 def run_check(monkeypatch, tmp_path, *, driver_ok=False, cnki_ok=True):
@@ -85,7 +87,7 @@ def test_project_local_selenium_cache_is_preferred_in_codex(monkeypatch, tmp_pat
     monkeypatch.setenv("CODEX_SANDBOX_NETWORK_DISABLED", "1")
     monkeypatch.delenv("SE_CACHE_PATH", raising=False)
 
-    from core.cnki import driver
+    from humlit.core.cnki import driver
 
     driver._ensure_selenium_cache()
 

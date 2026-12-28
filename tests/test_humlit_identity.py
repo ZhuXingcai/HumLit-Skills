@@ -6,10 +6,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core import config, paths  # noqa: E402
+from humlit.cli._common import __version__  # noqa: E402
+from humlit.core import config, paths  # noqa: E402
 import literature  # noqa: E402
 
 
@@ -46,5 +49,5 @@ def test_humlit_console_identity(monkeypatch, capsys):
 
     captured = capsys.readouterr()
     assert exc.value.code == 0
-    assert captured.out.strip() == "humlit 1.0.2"
+    assert captured.out.strip() == f"humlit {__version__}"
     assert captured.err == ""

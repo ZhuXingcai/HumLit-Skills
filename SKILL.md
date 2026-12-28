@@ -1,21 +1,25 @@
 ---
 name: humlit-skills
 description: >-
-  Auditable academic research Skill for 文献/论文检索, 下载论文/OA 全文, 引用/
-  BibTeX/RIS, 学术 Word/PDF, 论文格式, 文献综述证据脚手架, 有边界的盲审,
-  古籍/档案等史料引用, 中文润色, C刊投稿自查, 质性编码底稿, and 理论框架候选.
-  OpenAlex, Semantic Scholar, arXiv, NSSD, and DBLP are conditional live;
-  CNKI additionally requires a desktop browser and lawful institutional access.
-  Agent-assisted outputs require source-text verification and are not final
-  academic judgments. Do not use for general web search, current news/weather,
-  code documentation, general office documents, translation alone, plagiarism
-  percentages, official decisions, paywall bypass, or automated semantic claims.
+  Auditable academic research Skill for 文献/论文检索 (CNKI高级/专业检索, OpenAlex,
+  Semantic Scholar, arXiv, NSSD, DBLP), 离线SCI/SSCI/A&HCI/ESCI/CCF与中科院预警刊筛查,
+  OA/合法CNKI下载, 本机只读Zotero接入, 引用重排/BibTeX/RIS, 学术Word/PDF与长文目录切片,
+  实证三线表(data-table), 审稿返修回复函(rebuttal), 论文格式, 文献综述证据脚手架,
+  有边界盲审, 古籍/档案史料引用, 中文润色, C刊投稿与匿名自查, 质性编码底稿, and 理论框架候选.
+  Public APIs are conditional live; CNKI needs a desktop browser and lawful access.
+  Agent-assisted outputs require source-text verification. Do not use for general
+  web search, news/weather, code docs, general office docs, translation alone,
+  plagiarism percentages, official decisions, paywall bypass, or automated claims.
+license: MIT
+compatibility: >-
+  Python >=3.9 on Windows, macOS, and Linux. Offline tools require locked Python
+  packages (python-docx, pypdf, openpyxl, pdfplumber, httpx). Live APIs need
+  network access; CNKI commands require a local desktop Chrome/Edge browser,
+  WebDriver, and lawful institutional access.
 metadata:
-  version: 1.0.2
-  compatibility:
-    platform: any
-    python: ">=3.9"
-    os: windows, macos, linux
+  author: "ZhuXingcai"
+  version: "2.0.0a1"
+  repository: "https://github.com/ZhuXingcai/HumLit-Skills"
 ---
 
 # HumLit Skills

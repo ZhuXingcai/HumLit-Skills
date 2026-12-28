@@ -10,11 +10,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+SRC = ROOT / "src"
+for _p in (str(SCRIPTS), str(SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from cli import search_cmd  # noqa: E402
-from core import search  # noqa: E402
+from humlit.cli import search_cmd  # noqa: E402
+from humlit.core import search  # noqa: E402
 
 
 def _search_args():

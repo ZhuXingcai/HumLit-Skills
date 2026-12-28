@@ -29,9 +29,10 @@ Agent 将用户自然语言翻译为 `--core` 参数时使用此文档。
    - 人文社科宽口径 → `--core 北大核心,CSSCI,AMI`
    - 全部国内核心 → `--core 北大核心,CSSCI,AMI,CSCD`
 
-4. **EI / WJCI / SCI** → 不属于传统"核心期刊"：
+4. **EI / WJCI / SCI / SSCI / A&HCI / ESCI / CCF** →
    - "EI期刊" → `--core EI`
-   - "SCI期刊" → 知网可能无此选项，建议用 Web of Science
+   - 国际核心（英文 API 源支持离线筛查）→ `--core SCI,SSCI,AHCI,ESCI,CCF,CCF-A,CCF-B,CCF-C`，可叠加 `--exclude-warning` 剔除中科院预警刊（基于内置 30,300+ ISSN 离线索引 `humlit.core.venues`）
+   - 投稿自查阶段可用 `journal-check --journal-name "<期刊名>"` 查看 `venue_index_signals`（含 WoS/CCF 收录与预警提示）
 
 5. **用户未提及核心** → 不传 `--core`
 

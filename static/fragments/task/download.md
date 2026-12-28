@@ -18,13 +18,13 @@ DOI OA 需要网络；CNKI 需要本地浏览器、Driver 和用户合法机构�
 |----------|--------------------|--------------------|
 | 已有 DOI，下载合法 OA PDF | `download --doi <DOI>` | 同左 |
 | 下载 CNKI 论文 | `search --download` 或 `batch-download` | 不可用；不能用普通 API 摘要冒充全文 |
-| 获取摘要/全文 | `read-detail --indices ... --fulltext` | API 源用搜索返回的摘要 |
+| 获取摘要/全文 | `read-detail --indices ... --fulltext`（长文/本地 PDF 可加 `--toc` / `--section` / `--max-chars` 按章切片） | API 源用搜索返回的摘要；本地 PDF（含 Zotero 附件）走离线提取 |
 
 ## 命令
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `read-detail` | 获取摘要/全文（CNKI 论文，含硕博论文） | `--top-n` `--indices` `--fulltext` `--project` |
+| `read-detail` | 获取摘要/全文（CNKI 论文、硕博论文与会话内本地 PDF/Zotero 附件） | `--top-n` `--indices` `--fulltext` `--toc` `--section` `--max-chars` `--project` |
 | `detail "url"` | 单篇详情 | |
 | `auth-cnki` | 校外认证/会话预热 | `--auth-url` `--verify-url` `--institution` `--wait-seconds` `--captcha-timeout` `--direct-domain` `--keep-browser` `--force` `--reuse-session` |
 | `download [url]` | CNKI URL 下载，或 DOI 解析并实际保存 OA PDF | `--dir` `--doi` `--file-format` `--link-only` |
