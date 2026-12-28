@@ -250,7 +250,8 @@ def emit_payload(
             tmp_dir.mkdir(parents=True, exist_ok=True)
             stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             overflow_path = tmp_dir / f"out_{stamp}_{hashlib.sha256(serialized.encode('utf-8')).hexdigest()[:8]}.json"
-            overflow_path.write_text(serialized + "\n", encoding="utf-8", newline="\n")
+            with overflow_path.open("w", encoding="utf-8", newline="\n") as fh:
+                fh.write(serialized + "\n")
             out_obj = {
                 "status": payload.get("status", "success"),
                 "truncated": True,
