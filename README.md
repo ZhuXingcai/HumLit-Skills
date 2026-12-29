@@ -52,7 +52,7 @@ HumLit Skills 把确定性程序能力与语义判断分开：
 |------|------|
 | [`SKILL.md`](SKILL.md) | 由 manifest 生成路由区的精简 Agent 入口 |
 | [`manifest.yaml`](manifest.yaml) | trigger、排除项、fragment、命令和能力的唯一真源 |
-| [`scripts/literature.py`](scripts/literature.py) | Python CLI 入口 |
+| [`src/humlit/`](src/humlit/) | `humlit` Python 包与 CLI/Core 源码（[`scripts/literature.py`](scripts/literature.py) 为兼容入口） |
 | [`evals/capability-contract.json`](evals/capability-contract.json) | 能力前置条件、输出、失败模式和 smoke 证据 |
 | [`references/error-codes.md`](references/error-codes.md) | 结构化错误码与应对方式 |
 
@@ -339,21 +339,21 @@ humlit theory-match \
 
 ## 命令索引
 
-HumLit Skills 当前提供 39 个 CLI 命令：
+HumLit Skills 当前提供 42 个 CLI 命令：
 
 | 命令组 | 命令 | 用途 |
 |--------|------|------|
 | 检索与分析 | `search`, `batch-search`, `citations`, `trends` | 单次/批量检索、引文网络、趋势统计 |
 | 下载与 CNKI | `download`, `batch-download`, `detail`, `auth-cnki`, `read-detail` | OA/CNKI 下载、详情、全文和机构认证 |
-| 课题与综述 | `projects`, `library`, `review`, `write`, `validate`, `topics` | 课题库、综述证据、写作与校验 |
-| 引用与题录 | `cite`, `export`, `import` | 引用生成、导入导出 |
-| 文档 | `read-paper`, `pdf-meta`, `write-docx`, `patch-docx` | 论文读取、PDF 元数据和 Word 处理 |
+| 课题与综述 | `projects`, `library`, `zotero`, `review`, `write`, `validate`, `topics` | 课题库、Record System v2 状态账本、Zotero 只读接入、综述证据、写作与校验 |
+| 引用与题录 | `cite`, `export`, `import` | 引用生成、引文守恒与撤稿审计、导入导出 |
+| 文档与返修 | `read-paper`, `pdf-meta`, `write-docx`, `patch-docx`, `data-table`, `rebuttal` | 长文目录切片、原生 Word 批注提取、PDF 质量与元数据、实证三线表/问卷质检、审稿返修 |
 | 环境与流程 | `check`, `clean-cache`, `workflows` | 环境检查、缓存清理和预定义工作流 |
-| 论文格式 | `format-profile`, `format-check`, `format-apply` | 格式规范建模、检查和套用 |
+| 论文格式 | `format-profile`, `format-check`, `format-apply` | 格式规范建模、检查、渲染核验与盲审脱敏套用 |
 | 盲审信号 | `review-rubric`, `review-signals` | rubric 与送审前信号 |
 | 史料引用 | `cite-source-template`, `cite-source` | 七类史料字段模板与引用 |
 | 学术表达 | `polish-signals` | 规则型中文表达诊断 |
-| 投稿自查 | `journal-profile`, `journal-check` | 期刊硬性要求和匿名泄露 |
+| 投稿自查 | `journal-profile`, `journal-check` | 期刊硬性要求、离线核心/预警信号和匿名泄露 |
 | 质性编码 | `qual-codebook-template`, `qual-code` | 编码簿和确定性命中统计 |
 | 理论框架 | `theory-catalog`, `theory-match` | 理论浏览与关键词候选匹配 |
 
@@ -489,31 +489,36 @@ humlit auth-cnki --reuse-session --wait-seconds 120
 
 ```text
 HumLit-Skills/
-├── SKILL.md                       # 精简路由器（映射区自动生成）
-├── manifest.yaml                  # 路由唯一真源
-├── setup.md                       # Agent 自动安装说明
-├── pyproject.toml                 # Python 包与 CLI 元数据
-├── references/                    # 按检索/工作流拆分的参考资料
+├── SKILL.md                         # 精简路由器（映射区自动生成）
+├── manifest.yaml                    # 路由唯一真源
+├── setup.md                         # Agent 自动安装说明
+├── pyproject.toml                   # Python 包与 CLI 元数据
+├── docs/adr/                        # 架构决策记录（ADR）
+├── references/                      # 按检索/工作流/国家标准拆分的参考资料
 ├── static/
-│   ├── core/                      # 常驻执行规则
-│   └── fragments/task/            # 按任务加载的详细说明
+│   ├── core/                        # 常驻执行规则
+│   └── fragments/task/              # 按任务加载的详细说明
+├── src/humlit/
+│   ├── main.py                      # `humlit` 控制台入口
+│   ├── cli/                         # 参数解析、命令分发和结构化输出
+│   └── core/                        # 检索、账本、OOXML/PDF、格式化、CNKI 与离线期刊库
 ├── scripts/
-│   ├── literature.py              # 统一 CLI 入口
-│   ├── generate_skill_index.py    # manifest → SKILL 路由区
+│   ├── literature.py                # 兼容入口 shim（转发至 `humlit.main`）
+│   ├── generate_skill_index.py      # manifest → SKILL 路由区
 │   ├── verify_skill_architecture.py # 三层架构与预算门禁
-│   ├── cli/                       # 参数解析、命令分发和输出
-│   ├── core/                      # 搜索、格式化、文档和 CNKI 逻辑
-│   ├── requirements.lock          # 发布验证的运行时依赖
-│   └── requirements-dev.lock      # 测试依赖
+│   ├── verify_release.py            # 版本与发布合同校验
+│   ├── smoke_test.py                # 离线 8 链 / 联网烟测
+│   ├── requirements.lock            # 发布验证的运行时依赖
+│   └── requirements-dev.lock        # 测试依赖
 ├── evals/
-│   ├── capability-contract.json   # 能力合同
-│   ├── skill-routing-cases.json   # 48 条正/负/模糊路由案例
-│   └── results/                   # 发布验证证据
-└── tests/                         # 单元、合同、E2E 与跨平台测试
+│   ├── capability-contract.json     # 能力合同
+│   ├── skill-routing-cases.json     # 48 条正/负/模糊路由案例
+│   └── results/                     # 发布验证证据
+└── tests/                           # 单元、合同、E2E 与跨平台测试
 ```
 
 CLI 使用惰性导入：只加载当前命令对应的模块，避免离线格式化任务被浏览器或联网依赖阻塞。
-Skill 路由同样按需加载：当前任务开始前只有 146 行常驻内容。
+Skill 路由同样按需加载：当前任务开始前仅加载精简 `SKILL.md` 与 `static/core/` 常驻规则。
 
 ## 质量与验证
 
@@ -531,14 +536,11 @@ Skill 路由同样按需加载：当前任务开始前只有 146 行常驻内容
 - 验证中文路径、编码、当前目录变化和已安装入口。
 - 48 条路由案例已由独立只读模型评测，触发、fragment、命令或澄清准确率均为 100%。
 
-当前稳定版本的发布证据：
+当前版本（`2.0.0b1`）的离线烟测与路由验证证据：
 
-- [`evals/results/v1.0.2-e2e-smoke.json`](evals/results/v1.0.2-e2e-smoke.json)
-- [`evals/results/v1.0.2-summary.json`](evals/results/v1.0.2-summary.json)
-- [HumLit Skills v1.0.2](https://github.com/ZhuXingcai/HumLit-Skills/releases/tag/v1.0.2)
-
-当前工作树的架构路由评测见
-[`evals/results/architecture-independent-summary.json`](evals/results/architecture-independent-summary.json)。
+- [`evals/results/v2.0.0b1-e2e-smoke.json`](evals/results/v2.0.0b1-e2e-smoke.json)（8 条离线端到端产物链）
+- [`evals/results/architecture-independent-summary.json`](evals/results/architecture-independent-summary.json)（48 条路由独立评测）
+- [GitHub Releases](https://github.com/ZhuXingcai/HumLit-Skills/releases)
 
 联网 smoke 的失败可能来自上游限流或网络策略，必须和本地代码回归分开判断。
 
@@ -562,6 +564,9 @@ python -m pip install --no-deps .
 运行验证：
 
 ```bash
+# 日常秒级快测（跳过跨进程 E2E 与重型烟测）
+python -m pytest -m "not slow" -q
+
 # 完整离线测试
 python -m pytest -q
 
@@ -570,9 +575,9 @@ python scripts/generate_skill_index.py --check
 python scripts/verify_skill_architecture.py
 
 # 发布合同
-python scripts/verify_release.py --version 1.0.2
+python scripts/verify_release.py --version 2.0.0b1 --require-independent-routing-eval
 
-# 离线端到端产物链
+# 离线端到端产物链（8 链）
 python scripts/smoke_test.py --mode offline
 
 # 显式启用公开 API 测试
@@ -634,4 +639,4 @@ humlit check
 
 HumLit Skills 采用 [MIT License](LICENSE)。
 
-版本变化见 [`CHANGELOG.md`](CHANGELOG.md)，正式发布说明见 [`RELEASE_NOTES.md`](RELEASE_NOTES.md)。
+版本变化见 [`CHANGELOG.md`](CHANGELOG.md)，历史发布包与说明见 [GitHub Releases](https://github.com/ZhuXingcai/HumLit-Skills/releases)。

@@ -64,6 +64,7 @@ include = ["humlit*"]
 testpaths = ["tests"]
 addopts = "-ra"
 markers = [
+  "slow: multi-process E2E, adversarial, and offline smoke tests skipped during quick local runs",
   "live: opt-in tests that call maintained public scholarly services",
   "cnki: opt-in tests that require CNKI network or desktop prerequisites",
 ]

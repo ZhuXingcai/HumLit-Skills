@@ -127,7 +127,8 @@ class CnkiAuthFlowTests(unittest.TestCase):
              patch.object(driver, "_show_browser"), \
              patch.object(driver, "_hide_browser"), \
              patch.object(driver, "_load_cookies"), \
-             patch.object(driver, "_save_cookies", side_effect=lambda d: setattr(d, "saved", True) or True):
+             patch.object(driver, "_save_cookies", side_effect=lambda d: setattr(d, "saved", True) or True), \
+             patch.object(driver.time, "sleep"):
             result = driver.authenticate_cnki(
                 auth_url="https://fsso.cnki.net/",
                 verify_url="https://kns.cnki.net/",
@@ -151,7 +152,8 @@ class CnkiAuthFlowTests(unittest.TestCase):
              patch.object(driver, "_show_browser"), \
              patch.object(driver, "_hide_browser"), \
              patch.object(driver, "_load_cookies") as load_cookies, \
-             patch.object(driver, "_save_cookies", return_value=True):
+             patch.object(driver, "_save_cookies", return_value=True), \
+             patch.object(driver.time, "sleep"):
             result = driver.authenticate_cnki(
                 auth_url="https://fsso.cnki.net/",
                 verify_url="https://kns.cnki.net/",
@@ -171,7 +173,8 @@ class CnkiAuthFlowTests(unittest.TestCase):
              patch.object(driver, "_create_driver", return_value=fake) as create_driver, \
              patch.object(driver, "_show_browser"), \
              patch.object(driver, "_hide_browser"), \
-             patch.object(driver, "_save_cookies", return_value=True):
+             patch.object(driver, "_save_cookies", return_value=True), \
+             patch.object(driver.time, "sleep"):
             driver.authenticate_cnki(wait_seconds=0, keep_browser=True)
 
         create_driver.assert_called_once_with(browser="chrome", detach=True)
@@ -348,7 +351,8 @@ class CnkiAuthFlowTests(unittest.TestCase):
              patch.object(driver, "_wait_for_cnki_auth", side_effect=finish_login), \
              patch.object(driver, "_is_cnki_security_gate", return_value=False), \
              patch.object(driver, "_has_captcha_elements", return_value=False), \
-             patch.object(driver, "_save_cookies", return_value=True):
+             patch.object(driver, "_save_cookies", return_value=True), \
+             patch.object(driver.time, "sleep"):
             result = driver.authenticate_cnki(wait_seconds=30)
 
         self.assertTrue(result["access_confirmed"])
