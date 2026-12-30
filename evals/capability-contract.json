@@ -41,7 +41,8 @@
     {
       "id": "cnki_research",
       "maturity": "conditional_desktop",
-      "commands": ["search", "batch-search", "detail", "read-detail", "auth-cnki", "download", "batch-download"],
+      "commands": ["search", "batch-search", "read-detail", "auth-cnki", "download"],
+      "deprecated_aliases": ["detail", "batch-download"],
       "when_to_use": [
         "Search Chinese journals, theses, newspapers, or named core-journal systems unavailable from public APIs.",
         "Retrieve CNKI detail pages or downloads when lawful institutional access is already available."
@@ -81,7 +82,8 @@
     {
       "id": "session_analysis",
       "maturity": "stable_offline",
-      "commands": ["trends", "projects", "library"],
+      "commands": ["trends", "library"],
+      "deprecated_aliases": ["projects"],
       "when_to_use": ["Inspect a saved research library or compute descriptive year, keyword, citation, and source summaries."],
       "when_not_to_use": ["Do not interpret descriptive counts as causal trends or field-wide coverage without documenting the search corpus."],
       "inputs": ["A valid versioned session created by search or import"],
@@ -115,7 +117,8 @@
     {
       "id": "document_io",
       "maturity": "stable_offline",
-      "commands": ["write-docx", "patch-docx", "read-paper", "pdf-meta"],
+      "commands": ["write-docx", "patch-docx", "read-paper"],
+      "deprecated_aliases": ["pdf-meta"],
       "when_to_use": ["Read text/docx/pdf text layers with optional TOC/section slicing, create or patch docx, or extract bibliographic metadata from a local PDF."],
       "when_not_to_use": ["Do not claim scanned PDF images without OCR were read", "Do not claim a patch succeeded when targets are reported not_found", "Do not use pdf-meta as a substitute for reading the paper"],
       "inputs": ["Existing supported local file", "Patch JSON for patch-docx", "Locked python-docx and pypdf dependencies"],
@@ -149,7 +152,8 @@
     {
       "id": "thesis_format",
       "maturity": "stable_offline",
-      "commands": ["format-profile", "format-check", "format-apply"],
+      "commands": ["format-check", "format-apply"],
+      "deprecated_aliases": ["format-profile"],
       "when_to_use": ["Turn supplied school/journal rules into a profile, inspect observable formatting, and apply fixable layout rules."],
       "when_not_to_use": ["Do not claim unknown/unobservable dimensions passed", "Do not invent institution-specific requirements", "Do not auto-create missing scholarly content"],
       "inputs": ["User-supplied requirements encoded as a validated profile", "Markdown, text, or docx manuscript"],
@@ -160,7 +164,8 @@
     {
       "id": "blind_review",
       "maturity": "agent_assisted",
-      "commands": ["review-rubric", "review-signals"],
+      "commands": ["review-signals"],
+      "deprecated_aliases": ["review-rubric"],
       "human_or_agent_completion_required": true,
       "when_to_use": ["Compute auditable readiness signals and conduct a bounded mock review against a stated rubric."],
       "when_not_to_use": ["Do not represent the result as an official committee decision", "Do not score dimensions whose manuscript evidence was not read", "Do not turn integrity flags into misconduct findings"],
@@ -172,7 +177,8 @@
     {
       "id": "historical_source_citation",
       "maturity": "stable_offline",
-      "commands": ["cite-source", "cite-source-template"],
+      "commands": ["cite-source"],
+      "deprecated_aliases": ["cite-source-template"],
       "when_to_use": ["Format user-supplied ancient book, archive, gazetteer, epigraph, periodical, genealogy, or oral-history metadata."],
       "when_not_to_use": ["Do not infer missing edition, juan, date, archive, fonds, file number, page, or provenance."],
       "inputs": ["One or more source records with an explicit source_category"],
@@ -195,7 +201,8 @@
     {
       "id": "journal_preflight",
       "maturity": "stable_offline",
-      "commands": ["journal-profile", "journal-check"],
+      "commands": ["journal-check"],
+      "deprecated_aliases": ["journal-profile"],
       "when_to_use": ["Check observable length, abstract, keyword, reference, and anonymity rules against a supplied journal profile."],
       "when_not_to_use": ["Do not infer acceptance probability, journal quality, scope fit, or unobserved editorial rules", "Do not delete identity-bearing text without user confirmation"],
       "inputs": ["Manuscript", "Target journal instructions encoded as a validated profile"],
@@ -206,7 +213,8 @@
     {
       "id": "qualitative_coding",
       "maturity": "agent_assisted",
-      "commands": ["qual-codebook-template", "qual-code"],
+      "commands": ["qual-code"],
+      "deprecated_aliases": ["qual-codebook-template"],
       "human_or_agent_completion_required": true,
       "when_to_use": ["Apply an explicit keyword/regex codebook reproducibly and compute paragraph-level co-occurrence."],
       "when_not_to_use": ["Do not call it semantic open coding, grounded-theory saturation, theme discovery, or causal analysis"],
@@ -218,7 +226,8 @@
     {
       "id": "theory_framework",
       "maturity": "agent_assisted",
-      "commands": ["theory-catalog", "theory-match"],
+      "commands": ["theory-match"],
+      "deprecated_aliases": ["theory-catalog"],
       "human_or_agent_completion_required": true,
       "when_to_use": ["Retrieve a bounded theory catalog and shortlist candidates by explicit keyword overlap."],
       "when_not_to_use": ["Do not treat overlap score as theoretical fit, originality, explanatory power, or advisor endorsement", "Do not imply the built-in catalog is exhaustive"],

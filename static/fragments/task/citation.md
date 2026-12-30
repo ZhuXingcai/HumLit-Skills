@@ -52,4 +52,4 @@
 
 ## 附件
 
-- [引用建议](../../../references/workflows.md#引用建议) — 识别需引用句子 → 搜索匹配 → 区分必须/建议
+- [引用建议](../../../references/workflows/retrieval-and-writing.md#引用建议) — 识别需引用句子 → 搜索匹配 → 区分必须/建议

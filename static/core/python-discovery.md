@@ -1,23 +1,17 @@
 # Python 发现与首次自检
 
-> always_load：每次会话首次调用脚本前读取一次。
+> always_load：每次会话首次调用工具前读取一次。
 
-## 解析解释器
+## CLI 入口解析
 
-不要假设 `python` 在 PATH。按顺序选择并在当前会话复用：
-
-1. 环境变量 `$PYTHON`
-2. Windows 的 `py -3`
-3. `python3`
-4. `python`
-
-全部不可用时才提示安装 Python 3.9+。Exit code 127 表示命令不存在，应重新按顺序解析。下文 `<python>` 均指解析结果。
+优先直接调用已安装的 `humlit` 控制台命令；若 `humlit` 不在 PATH，按顺序解析 Python 3.9+ 解释器（`$PYTHON` → Windows `py -3` → `python3` → `python`）并用 `<python> -m humlit` 代替。
 
 ## 安装与自检
 
 ```bash
-<python> -m pip install -r <skill_path>/scripts/requirements.lock
-<python> <skill_path>/scripts/literature.py check --fix
+# 推荐：隔离安装完整底座（或 pip install .）
+uv tool install --from "git+https://github.com/ZhuXingcai/HumLit-Skills.git" "humlit-skills[all]"
+humlit check --fix
 ```
 
 同一会话只需自检一次，并缓存 `capabilities`。`--fix` 只返回

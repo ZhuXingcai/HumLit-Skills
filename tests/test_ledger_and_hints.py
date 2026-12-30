@@ -218,7 +218,7 @@ def test_review_fixes_traversal_conflicts_hints_and_corrupt_ssot(monkeypatch, tm
         "metadata": {"doi": "10.1000/nested"},
     })
     by_id = {h["id"]: h for h in derived}
-    assert "batch-download --retry-failed dl_20261229_abc123 --project 论文实验" in by_id["H_BATCH_RETRY_FAILED"]["command"]
+    assert "download --retry-failed dl_20261229_abc123 --project 论文实验" in by_id["H_BATCH_RETRY_FAILED"]["command"]
     assert "10.1000/nested" in by_id["H_OA_FALLBACK_REPO"]["command"]
 
     # 4. Corrupt ssot.json backs up and raises LedgerError instead of silent wipe

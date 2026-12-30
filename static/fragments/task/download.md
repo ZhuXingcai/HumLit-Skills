@@ -17,18 +17,16 @@ DOI OA 需要网络；CNKI 需要本地浏览器、Driver 和用户合法机构�
 | 用户意图 | cnki_feasible: true | cnki_feasible: false |
 |----------|--------------------|--------------------|
 | 已有 DOI，下载合法 OA PDF | `download --doi <DOI>` | 同左 |
-| 下载 CNKI 论文 | `search --download` 或 `batch-download` | 不可用；不能用普通 API 摘要冒充全文 |
-| 获取摘要/全文 | `read-detail --indices ... --fulltext`（长文/本地 PDF 可加 `--toc` / `--section` / `--max-chars` 按章切片） | API 源用搜索返回的摘要；本地 PDF（含 Zotero 附件）走离线提取 |
+| 下载 CNKI 论文 | `search --download` 或 `download --from-session` | 不可用；不能用普通 API 摘要冒充全文 |
+| 获取摘要/全文 | `read-detail --indices ... --fulltext`（单篇直查用 `--url`；长文/本地 PDF 可加 `--toc` / `--section` / `--max-chars`） | API 源用搜索返回的摘要；本地 PDF（含 Zotero 附件）走离线提取 |
 
 ## 命令
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `read-detail` | 获取摘要/全文（CNKI 论文、硕博论文与会话内本地 PDF/Zotero 附件） | `--top-n` `--indices` `--fulltext` `--toc` `--section` `--max-chars` `--project` |
-| `detail "url"` | 单篇详情 | |
+| `read-detail` | 获取摘要/全文（支持 `--url` 单篇直查、CNKI 批量、硕博切片与本地 PDF） | `--url` `--top-n` `--indices` `--fulltext` `--toc` `--section` `--max-chars` `--retry-failed` `--project` |
 | `auth-cnki` | 校外认证/会话预热 | `--auth-url` `--verify-url` `--institution` `--wait-seconds` `--captcha-timeout` `--direct-domain` `--keep-browser` `--force` `--reuse-session` |
-| `download [url]` | CNKI URL 下载，或 DOI 解析并实际保存 OA PDF | `--dir` `--doi` `--file-format` `--link-only` |
-| `batch-download [url1 url2 ...]` | 批量下载（推荐） | `--from-session` `--top-n` `--dir` `--file-format` `--fallback-format` `--citation-style` `--report-output` `--project` |
+| `download [url1 ...]` | 单篇/批量 CNKI 下载，或 DOI 解析并保存合法 OA PDF | `--doi` `--from-session` `--top-n` `--dir` `--file-format` `--fallback-format` `--citation-style` `--report-output` `--retry-failed` `--project` `--link-only` |
 
 ## 搜索与下载联动
 
@@ -39,7 +37,7 @@ DOI OA 需要网络；CNKI 需要本地浏览器、Driver 和用户合法机构�
 当用户意图是"搜索并下载"时，优先使用 `search ... --download`（一步完成），避免分两步操作：
 - "帮我搜20篇XX的论文并下载" → `search "XX" --pages 2 --download --download-top-n 20`
 - "搜几篇关于XX的核心期刊论文下载下来" → `search "XX" --core CSSCI --download`
-- 仅当用户需要先看结果再决定下载哪些时，才用两步走：`search` → `batch-download --from-session`
+- 仅当用户需要先看结果再决定下载哪些时，才用两步走：`search` → `download --from-session`
 
 ## 下载格式策略
 
@@ -49,7 +47,7 @@ DOI OA 需要网络；CNKI 需要本地浏览器、Driver 和用户合法机构�
 - `--link-only` 只返回 OA 链接，输出方法名含 `_link`；不得向用户声称文件已下载。
 - DOI 无 OA、OA URL 返回登录页/HTML、网络失败或超限时明确返回 `OA_NOT_FOUND`/`OA_DOWNLOAD_FAILED`/`OA_PDF_TOO_LARGE`；不绕过付费墙。
 - 用户明确要求 PDF 时，默认先严格下载 PDF 到 `pdf/` 子目录
-- 若用户同意兜底：`search --download` 使用 `--download-fallback-format caj`（也可用别名 `--fallback-format caj`），`batch-download` 使用 `--fallback-format caj`；只有 PDF 按钮不存在等明确失败项才再次尝试 CAJ，并写入 `caj/` 子目录，避免不同格式混放
+- 若用户同意兜底：`search --download` 使用 `--download-fallback-format caj`（也可用别名 `--fallback-format caj`），`download --from-session` 使用 `--fallback-format caj`；只有 PDF 按钮不存在等明确失败项才再次尝试 CAJ，并写入 `caj/` 子目录，避免不同格式混放
 - 不要静默把 CAJ 当作 PDF 返回；展示结果时必须标明实际格式、是否降级、保存目录
 
 ## 下载清单
@@ -75,7 +73,7 @@ DOI OA 需要网络；CNKI 需要本地浏览器、Driver 和用户合法机构�
 
 ## 超时设置
 
-- `read-detail --fulltext` 按 top_n×40s，`batch-download` 按 篇数×45s（含冷却）
+- `read-detail --fulltext` 按 top_n×40s，批量 `download` 按 篇数×45s（含冷却）
 - 命令超时转后台时，必须轮询终端文件直到出现 exit_code
 
 沙盒/提权问题详见 [sandbox-escalation.md](../../core/sandbox-escalation.md)。
@@ -92,4 +90,4 @@ JSON 明确实际文件格式、保存路径、字节数、缓存/降级和逐�
 
 - [环境与校外认证](../../../references/environment.md)
 - [错误码](../../../references/error-codes.md)
-- [工作流](../../../references/workflows.md)
+- [检索与下载工作流](../../../references/workflows/retrieval-and-writing.md#文献检索)

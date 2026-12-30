@@ -73,7 +73,20 @@ def _read_text_and_model(filepath: str):
 
 
 def cmd_review_signals(args):
-    """计算送审就绪度信号。"""
+    """计算送审就绪度信号，或初始化/校验盲审 rubric。"""
+    if getattr(args, "init_rubric", False) or getattr(args, "validate_rubric", None):
+        from argparse import Namespace
+        cmd_review_rubric(Namespace(
+            template=bool(getattr(args, "init_rubric", False)),
+            validate=getattr(args, "validate_rubric", None),
+            output=getattr(args, "output", None),
+        ))
+        return
+
+    if not getattr(args, "filepath", None):
+        _output({"status": "error", "code": "FILE_REQUIRED", "message": "请提供论文文件路径，或使用 --init-rubric / --validate-rubric"})
+        return
+
     from humlit.core.blind_review import rubric as R
     from humlit.core.blind_review import signals as S
 
@@ -123,17 +136,21 @@ def cmd_review_signals(args):
         _output(out)
 
 
-def add_parser(sub):
-    # review-rubric
-    p_rub = sub.add_parser("review-rubric", help="生成盲审 rubric 模板 / 校验 rubric")
-    p_rub.add_argument("--template", action="store_true", help="输出 rubric 模板（默认动作）")
-    p_rub.add_argument("--validate", help="校验指定 rubric JSON 文件")
-    p_rub.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
-    p_rub.set_defaults(func=cmd_review_rubric)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # review-rubric（兼容别名）
+    if include_deprecated:
+        p_rub = sub.add_parser("review-rubric", help="生成盲审 rubric 模板 / 校验 rubric（兼容别名，推荐 review-signals --init-rubric/--validate-rubric）")
+        p_rub.add_argument("--template", action="store_true", help="输出 rubric 模板（默认动作）")
+        p_rub.add_argument("--validate", help="校验指定 rubric JSON 文件")
+        p_rub.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
+        p_rub.set_defaults(func=cmd_review_rubric)
 
     # review-signals
-    p_sig = sub.add_parser("review-signals", help="计算论文送审就绪度信号（供 Agent 盲审）")
-    p_sig.add_argument("filepath", help="论文文件（.docx/.md）")
+    p_sig = sub.add_parser("review-signals", help="计算论文送审就绪度信号（也支持 --init-rubric / --validate-rubric）")
+    p_sig.add_argument("filepath", nargs="?", help="论文文件（.docx/.md）")
+    p_sig.add_argument("--init-rubric", action="store_true", help="输出盲审 rubric 模板")
+    p_sig.add_argument("--validate-rubric", help="校验指定 rubric JSON 文件")
+    p_sig.add_argument("--output", help="配合 --init-rubric 指定模板输出路径")
     p_sig.add_argument("--rubric", help="自定义评审 rubric JSON（默认教育部 4 维）")
     p_sig.add_argument("--format-profile", dest="format_profile", help="格式 profile，内嵌 format-check 结果")
     p_sig.add_argument("--raw", action="store_true", help="输出纯 JSON")

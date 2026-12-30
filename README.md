@@ -50,7 +50,7 @@ HumLit Skills 把确定性程序能力与语义判断分开：
 
 | 文件 | 作用 |
 |------|------|
-| [`SKILL.md`](SKILL.md) | 由 manifest 生成路由区的精简 Agent 入口 |
+| [`skills/`](skills/) | 4 个自包含阶段子 Skill（`humlit-discover` / `humlit-library` / `humlit-manuscript` / `humlit-review-submit`，由 `manifest.yaml` 自动物化） |
 | [`manifest.yaml`](manifest.yaml) | trigger、排除项、fragment、命令和能力的唯一真源 |
 | [`src/humlit/`](src/humlit/) | `humlit` Python 包与 CLI/Core 源码（[`scripts/literature.py`](scripts/literature.py) 为兼容入口） |
 | [`evals/capability-contract.json`](evals/capability-contract.json) | 能力前置条件、输出、失败模式和 smoke 证据 |
@@ -154,50 +154,37 @@ humlit search "数字人文" --source api --async-search --limit 20
 | CNKI | 本地 Edge/Chrome、合法机构权限和可交互桌面 |
 | Python 依赖 | 推荐使用 [`scripts/requirements.lock`](scripts/requirements.lock) 的固定版本 |
 
-### 各 Agent 的默认安装位置
+### 各 Agent 的推荐安装方式（v2.0 多子 Skill）
+
+1. 先安装共享 Python CLI 内核（`humlit`）：
 
 ```bash
-# Cursor - macOS/Linux
-git clone https://github.com/ZhuXingcai/HumLit-Skills.git \
-  ~/.cursor/skills/humlit-skills
+# 推荐：uv 隔离安装（完整含 CNKI 桌面支持）
+uv tool install --from "git+https://github.com/ZhuXingcai/HumLit-Skills.git" "humlit-skills[all]"
 
-# Codex
-git clone https://github.com/ZhuXingcai/HumLit-Skills.git \
-  ~/.codex/skills/humlit-skills
-
-# Claude Code
-git clone https://github.com/ZhuXingcai/HumLit-Skills.git \
-  ~/.claude/skills/humlit-skills
-
-# TRAE
-git clone https://github.com/ZhuXingcai/HumLit-Skills.git \
-  ~/.trae-cn/skills/humlit-skills
-
-# Gemini CLI
-gemini skills install https://github.com/ZhuXingcai/HumLit-Skills.git
+# 或本地克隆后使用锁定依赖安装
+git clone https://github.com/ZhuXingcai/HumLit-Skills.git ~/humlit-skills-repo
+python -m pip install -r ~/humlit-skills-repo/scripts/requirements.lock
+python -m pip install --no-deps ~/humlit-skills-repo
 ```
 
-Cursor Windows PowerShell：
-
-```powershell
-git clone https://github.com/ZhuXingcai/HumLit-Skills.git `
-  "$env:USERPROFILE\.cursor\skills\humlit-skills"
-```
-
-安装 Python 入口：
+2. 注册 4 个阶段子 Skill（`humlit-discover` / `humlit-library` / `humlit-manuscript` / `humlit-review-submit`）：
 
 ```bash
-python -m pip install -r <安装路径>/scripts/requirements.lock
-python -m pip install --no-deps <安装路径>
+# Universal / Codex / Cursor / Antigravity / Gemini CLI（推荐）
+npx skills add ZhuXingcai/HumLit-Skills
+
+# Claude Code 插件市场
+claude plugin marketplace add ZhuXingcai/HumLit-Skills
+claude plugin install humlit@humlit-skills
+
+# 或无 Node.js / 纯 Python 多宿主注册（老版本升级加 --repair 自动清理旧单 Skill 软链）
+python ~/humlit-skills-repo/scripts/register_skill.py \
+  --source ~/humlit-skills-repo \
+  --client universal --client claude --client trae-cn --repair
 ```
 
-同一份 checkout 可以注册给多个 Agent，不需要复制仓库：
-
-```bash
-python <安装路径>/scripts/register_skill.py \
-  --source <安装路径> \
-  --client codex --client claude --client trae
-```
+支持 `--scope project`（工作区级安装）、`--mode copy`（非 NTFS 盘拷贝）、`--skill <子Skill名>`、`--status` 与 `--unregister`；详细步骤见 [`setup.md`](setup.md)。
 
 安装器不会覆盖已有的不同目标，也不会在存在未提交改动时静默更新。
 
@@ -292,7 +279,7 @@ humlit import exported-records.txt --project platform-labor
 
 ```bash
 humlit read-paper thesis.docx --output thesis.txt
-humlit pdf-meta article.pdf
+humlit read-paper article.pdf --meta --quality
 humlit write-docx draft.md --output draft.docx
 humlit patch-docx thesis.docx --patch patch.json --output thesis-patched.docx
 ```
@@ -302,7 +289,7 @@ DOCX 解析覆盖正文、表格、脚注、尾注、批注、页眉页脚和文
 ### 8. 学位论文格式与送审信号
 
 ```bash
-humlit format-profile --template --output university-profile.json
+humlit format-check --init-profile --output university-profile.json
 humlit format-check thesis.docx --profile university-profile.json
 humlit format-apply thesis.docx \
   --profile university-profile.json \
@@ -339,23 +326,14 @@ humlit theory-match \
 
 ## 命令索引
 
-HumLit Skills 当前提供 42 个 CLI 命令：
+HumLit Skills 当前提供 **32 个公开顶层 CLI 命令**（10 个旧命令名保留隐藏兼容别名直至 `v3.0`）：
 
-| 命令组 | 命令 | 用途 |
+| 阶段子 Skill | 命令 | 用途 |
 |--------|------|------|
-| 检索与分析 | `search`, `batch-search`, `citations`, `trends` | 单次/批量检索、引文网络、趋势统计 |
-| 下载与 CNKI | `download`, `batch-download`, `detail`, `auth-cnki`, `read-detail` | OA/CNKI 下载、详情、全文和机构认证 |
-| 课题与综述 | `projects`, `library`, `zotero`, `review`, `write`, `validate`, `topics` | 课题库、Record System v2 状态账本、Zotero 只读接入、综述证据、写作与校验 |
-| 引用与题录 | `cite`, `export`, `import` | 引用生成、引文守恒与撤稿审计、导入导出 |
-| 文档与返修 | `read-paper`, `pdf-meta`, `write-docx`, `patch-docx`, `data-table`, `rebuttal` | 长文目录切片、原生 Word 批注提取、PDF 质量与元数据、实证三线表/问卷质检、审稿返修 |
-| 环境与流程 | `check`, `clean-cache`, `workflows` | 环境检查、缓存清理和预定义工作流 |
-| 论文格式 | `format-profile`, `format-check`, `format-apply` | 格式规范建模、检查、渲染核验与盲审脱敏套用 |
-| 盲审信号 | `review-rubric`, `review-signals` | rubric 与送审前信号 |
-| 史料引用 | `cite-source-template`, `cite-source` | 七类史料字段模板与引用 |
-| 学术表达 | `polish-signals` | 规则型中文表达诊断 |
-| 投稿自查 | `journal-profile`, `journal-check` | 期刊硬性要求、离线核心/预警信号和匿名泄露 |
-| 质性编码 | `qual-codebook-template`, `qual-code` | 编码簿和确定性命中统计 |
-| 理论框架 | `theory-catalog`, `theory-match` | 理论浏览与关键词候选匹配 |
+| `humlit-discover` | `search`, `batch-search`, `citations`, `trends`, `download`, `auth-cnki`, `read-detail`, `check`, `clean-cache`, `workflows` | 公开 API/CNKI 检索、引文趋势、OA/CNKI 单篇与批量下载、校外认证及环境运维 |
+| `humlit-library` | `library`, `review`, `write`, `validate`, `topics`, `cite`, `export`, `import`, `zotero`, `cite-source` | 课题库（`--list-projects`/LOD 0/SSOT）、Zotero 只读接入、综述证据、引文守恒与七类史料引用 |
+| `humlit-manuscript` | `read-paper`, `write-docx`, `patch-docx`, `data-table`, `format-check`, `format-apply`, `polish-signals` | 长文目录切片、PDF 元数据/质量诊断、Word 读写补丁、实证三线表/问卷质控、格式脱敏与中文润色 |
+| `humlit-review-submit` | `review-signals`, `journal-check`, `rebuttal`, `qual-code`, `theory-match` | 模拟盲审信号、C刊投稿与匿名防泄、审稿意见/Word 批注返修、质性编码与理论框架候选 |
 
 查看总帮助或某个命令的完整参数：
 
@@ -489,36 +467,29 @@ humlit auth-cnki --reuse-session --wait-seconds 120
 
 ```text
 HumLit-Skills/
-├── SKILL.md                         # 精简路由器（映射区自动生成）
-├── manifest.yaml                    # 路由唯一真源
-├── setup.md                         # Agent 自动安装说明
+├── skills/                          # 4 个自包含阶段子 Skill（由 manifest.yaml 自动物化）
+│   ├── humlit-discover/
+│   ├── humlit-library/
+│   ├── humlit-manuscript/
+│   └── humlit-review-submit/
+├── .claude-plugin/                  # Claude Code 插件与市场清单
+├── .cursor-plugin/                  # Cursor 插件清单
+├── plugin.json                      # Antigravity 原生插件清单
+├── gemini-extension.json            # Gemini CLI 扩展清单
+├── manifest.yaml                    # 多子 Skill 与路由唯一真源
+├── setup.md                         # 多宿主安装说明
 ├── pyproject.toml                   # Python 包与 CLI 元数据
 ├── docs/adr/                        # 架构决策记录（ADR）
-├── references/                      # 按检索/工作流/国家标准拆分的参考资料
-├── static/
-│   ├── core/                        # 常驻执行规则
-│   └── fragments/task/              # 按任务加载的详细说明
-├── src/humlit/
-│   ├── main.py                      # `humlit` 控制台入口
-│   ├── cli/                         # 参数解析、命令分发和结构化输出
-│   └── core/                        # 检索、账本、OOXML/PDF、格式化、CNKI 与离线期刊库
-├── scripts/
-│   ├── literature.py                # 兼容入口 shim（转发至 `humlit.main`）
-│   ├── generate_skill_index.py      # manifest → SKILL 路由区
-│   ├── verify_skill_architecture.py # 三层架构与预算门禁
-│   ├── verify_release.py            # 版本与发布合同校验
-│   ├── smoke_test.py                # 离线 8 链 / 联网烟测
-│   ├── requirements.lock            # 发布验证的运行时依赖
-│   └── requirements-dev.lock        # 测试依赖
-├── evals/
-│   ├── capability-contract.json     # 能力合同
-│   ├── skill-routing-cases.json     # 48 条正/负/模糊路由案例
-│   └── results/                     # 发布验证证据
+├── references/                      # 根参考资料真源（按需物化入子 Skill）
+├── static/                          # 根规则与任务分片真源（按需物化入子 Skill）
+├── src/humlit/                      # `humlit` Python 包与 CLI/Core 源码
+├── scripts/                         # 物化同步、架构/发布门禁、多宿主注册与烟测
+├── evals/                           # 能力合同、49+ 路由用例与验证证据
 └── tests/                           # 单元、合同、E2E 与跨平台测试
 ```
 
 CLI 使用惰性导入：只加载当前命令对应的模块，避免离线格式化任务被浏览器或联网依赖阻塞。
-Skill 路由同样按需加载：当前任务开始前仅加载精简 `SKILL.md` 与 `static/core/` 常驻规则。
+Skill 路由按阶段隔离加载：宿主仅加载对应阶段子 Skill（`≤65` 行）及其自包含参考卡。
 
 ## 质量与验证
 
@@ -534,12 +505,12 @@ Skill 路由同样按需加载：当前任务开始前仅加载精简 `SKILL.md`
 - 从源码构建 wheel。
 - 安装生成的 wheel，而不是依赖源码目录。
 - 验证中文路径、编码、当前目录变化和已安装入口。
-- 48 条路由案例已由独立只读模型评测，触发、fragment、命令或澄清准确率均为 100%。
+- 49 条路由案例已由独立只读模型评测，触发、子 Skill、fragment、命令或澄清准确率均为 100%。
 
-当前版本（`2.0.0b1`）的离线烟测与路由验证证据：
+当前版本（`2.0.0rc1`）的离线烟测与路由验证证据：
 
-- [`evals/results/v2.0.0b1-e2e-smoke.json`](evals/results/v2.0.0b1-e2e-smoke.json)（8 条离线端到端产物链）
-- [`evals/results/architecture-independent-summary.json`](evals/results/architecture-independent-summary.json)（48 条路由独立评测）
+- [`evals/results/v2.0.0rc1-e2e-smoke.json`](evals/results/v2.0.0rc1-e2e-smoke.json)（9 条离线端到端产物链，含兼容别名烟测）
+- [`evals/results/architecture-independent-summary.json`](evals/results/architecture-independent-summary.json)（49 条多子 Skill 路由独立评测）
 - [GitHub Releases](https://github.com/ZhuXingcai/HumLit-Skills/releases)
 
 联网 smoke 的失败可能来自上游限流或网络策略，必须和本地代码回归分开判断。
@@ -575,9 +546,9 @@ python scripts/generate_skill_index.py --check
 python scripts/verify_skill_architecture.py
 
 # 发布合同
-python scripts/verify_release.py --version 2.0.0b1 --require-independent-routing-eval
+python scripts/verify_release.py --version 2.0.0rc1 --require-independent-routing-eval
 
-# 离线端到端产物链（8 链）
+# 离线端到端产物链（9 链）
 python scripts/smoke_test.py --mode offline
 
 # 显式启用公开 API 测试

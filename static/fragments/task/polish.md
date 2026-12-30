@@ -50,5 +50,5 @@
 
 ## 附件
 
-- [表达优化工作流](../../../references/workflows.md#学术表达优化)
+- [表达优化工作流](../../../references/workflows/revision-and-analysis.md#学术表达优化)
 - [错误码](../../../references/error-codes.md)

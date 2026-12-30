@@ -20,26 +20,29 @@ def test_runtime_context_stays_within_budget():
     manifest = load_manifest(ROOT / "manifest.yaml")
     stats = context_statistics(ROOT, manifest)
 
-    assert stats["skill_lines"] <= 80
+    assert stats["skills"] == 4
+    assert stats["skill_lines"] <= 65
     assert stats["always_load_lines"] <= 90
-    assert stats["pre_task_lines"] <= 170
-    assert stats["skill_chars"] <= 6000
+    assert stats["pre_task_lines"] <= 155
+    assert stats["skill_chars"] <= 4000
     assert stats["always_load_chars"] <= 4500
-    assert stats["pre_task_chars"] <= 10000
+    assert stats["pre_task_chars"] <= 8500
 
 
 def test_context_budget_reports_each_exceeded_limit(tmp_path):
-    skill = tmp_path / "SKILL.md"
+    skill_dir = tmp_path / "humlit-demo"
+    skill_dir.mkdir()
+    skill = skill_dir / "SKILL.md"
     core = tmp_path / "core.md"
-    skill.write_text("\n".join(["skill"] * 81) + "\n", encoding="utf-8")
+    skill.write_text("\n".join(["skill"] * 66) + "\n", encoding="utf-8")
     core.write_text("\n".join(["core"] * 91) + "\n", encoding="utf-8")
 
     errors = validate_context_budget(
         skill_path=skill,
         always_load_paths=(core,),
-        skill_limit=80,
+        skill_limit=65,
         always_load_limit=90,
-        pre_task_limit=170,
+        pre_task_limit=155,
     )
 
     assert len(errors) == 3

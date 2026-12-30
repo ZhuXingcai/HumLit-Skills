@@ -126,7 +126,7 @@ Agent 的职责是从用户自然语言中提取作者/期刊名/文献类型/�
 ## 附件
 
 - [知网高级检索](../../../references/search/cnki-advanced-retrieval.md) — 概念组拆解、字段与匹配方式、同字段组合、专业检索语法、迭代与反模式
-- [文献检索](../../../references/workflows.md#文献检索) — 关键词提取、数据源选择、核心期刊判断
-- [引文网络分析](../../../references/workflows.md#引文网络分析) — citations 命令，不依赖知网
-- [研究趋势分析](../../../references/workflows.md#研究趋势分析) — trends 命令，基于会话数据
+- [文献检索](../../../references/workflows/retrieval-and-writing.md#文献检索) — 关键词提取、数据源选择、核心期刊判断
+- [引文网络分析](../../../references/workflows/revision-and-analysis.md#引文网络分析) — citations 命令，不依赖知网
+- [研究趋势分析](../../../references/workflows/revision-and-analysis.md#研究趋势分析) — trends 命令，基于会话数据
 - API 源高级过滤/分页/优先级排序详见 [API 源检索最佳实践](../../../references/api-search-best-practices.md)

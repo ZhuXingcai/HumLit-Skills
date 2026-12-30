@@ -1,0 +1,9 @@
+{
+  "name": "humlit-skills",
+  "displayName": "HumLit Skills",
+  "version": "2.0.0-rc.1",
+  "description": "Auditable four-stage academic research sub-skills (humlit-discover, humlit-library, humlit-manuscript, humlit-review-submit) powered by the humlit CLI.",
+  "author": "ZhuXingcai",
+  "license": "MIT",
+  "repository": "https://github.com/ZhuXingcai/HumLit-Skills"
+}

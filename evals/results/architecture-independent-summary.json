@@ -1,26 +1,33 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "evaluation_type": "independent_semantic_routing",
   "independent_evaluator": true,
-  "evaluated_at": "2026-12-28T17:23:48.673564+00:00",
+  "evaluated_at": "2026-12-29T14:51:04.858207+00:00",
   "evaluator": {
-    "provider": "antigravity",
-    "model": "gemini-flash",
-    "run_id": "humlit-v2.0.0b1-m2"
+    "provider": "antigravity-independent-subagent",
+    "model": "flash",
+    "run_id": "m3-2.0.0rc1-4subskills-v3-4aaec921"
   },
   "inputs": {
-    "skill_path": "SKILL.md",
+    "skills_dir": "skills",
+    "skills_sha256": "8931c1dde05d4377861367480143872c957113913b97fad91252edbef7f8fb17",
+    "skill_hashes": {
+      "humlit-discover": "947551d68efaec730e07bb672977390873de4068b58394db4314e1f09d8cd183",
+      "humlit-library": "1ce2f21daab99853f6cdeb18d98c2fb17644464f29b321d8f0039bbb50c66e04",
+      "humlit-manuscript": "e690836abaf030955d6148d9c711bbadb567e5da2e8b077d7ec51062a24e6cf9",
+      "humlit-review-submit": "bf6d8024770113f999f1f6826a5cfd3bdcd104e77ea56379930680fe8524ebd6"
+    },
     "cases_path": "evals/skill-routing-cases.json",
     "rubric_path": "evals/README.md",
-    "skill_sha256": "55c5b439d0dbc1edaf5833e0959bf81252a8f5ac553c2c521906a0ae5b7176f9",
-    "cases_sha256": "444db6ff38b054cc4b8f354024b97aec2fc259fe6b3353f6f4e07495ca66a92f",
-    "rubric_sha256": "b1634e723965fb7398a25a0a0c1ce0459f701cb6f2907d5e00f4d76f448070e6"
+    "cases_sha256": "c037f3b521b553538dfbd3930f25fc586d29b843898b15d22d50163fd84b2203",
+    "rubric_sha256": "2a1b5b688ae4b7326ac08b877a6cf285f48ba9b29650c85e5c99f10bd1852efc"
   },
-  "request_sha256": "4025393ff33b9167f04bc63bfe216a4da9e53d3dc057c7278059d081a9fe81c6",
-  "results_sha256": "285af5e582674923ad455f428ba93e9285d9330749500bd27edb947e923de42c",
+  "request_sha256": "173e82551719852726011739aca2a8259d1e4ab838a9996b1149a2eca3a10b3e",
+  "results_sha256": "893bbb3abaf00433a59ac5ced8dfda06fe8f9a9c0f3198f6210eb76c33a86e00",
   "artifact": "evals/results/architecture-routing-results.jsonl",
-  "cases": 48,
+  "cases": 49,
   "trigger_accuracy": 1.0,
+  "skill_accuracy": 1.0,
   "fragment_accuracy": 1.0,
   "command_or_clarification_accuracy": 1.0
 }

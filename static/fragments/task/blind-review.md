@@ -14,7 +14,7 @@
 
 ## 决策流程
 
-1. **（可选）准备 rubric** → 默认用教育部 4 维；用户给特定学校/期刊标准时，`review-rubric --template --output rubric.json`，按要求改维度/权重（权重和=100），再 `review-rubric --validate rubric.json`。
+1. **（可选）准备 rubric** → 默认用教育部 4 维；用户给特定学校/期刊标准时，`review-signals --init-rubric --output rubric.json`，按要求改维度/权重（权重和=100），再 `review-signals --validate-rubric rubric.json`。
 2. **算信号** → `review-signals thesis.docx [--rubric rubric.json] [--format-profile p.json]`，得到按维度归类的可度量信号 + needs_human_judgment + integrity_flags。
 3. **扮演盲审专家** → Agent 按下方协议读论文实际内容，结合信号产出 3 位专家报告 + 1 份交叉综述。
 
@@ -22,8 +22,7 @@
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `review-rubric` | rubric 模板/校验 | `--template` `--validate r.json` `--output` |
-| `review-signals "file"` | 送审就绪度信号 | `--rubric` `--format-profile` `--raw` |
+| `review-signals [file]` | 送审就绪度信号，或初始化/校验 rubric | `--init-rubric` `--validate-rubric` `--output` `--rubric` `--format-profile` `--raw` |
 
 ## Agent 盲审专家协议（核心）
 

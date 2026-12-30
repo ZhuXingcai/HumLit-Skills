@@ -311,7 +311,7 @@ def save_run_checkpoint(
 ) -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     digest = hashlib.sha256(f"{cmd}|{stamp}|{len(items)}|{os.urandom(3).hex()}".encode("utf-8")).hexdigest()[:6]
-    prefix = {"batch-search": "sr", "batch-download": "dl", "read-detail": "rd"}.get(cmd, "rn")
+    prefix = {"batch-search": "sr", "download": "dl", "batch-download": "dl", "read-detail": "rd"}.get(cmd, "rn")
     run_id = f"{prefix}_{stamp}_{digest}"
     payload = {
         "schema_version": 1,
@@ -359,7 +359,7 @@ def load_run_checkpoint(project: Optional[str], run_id_or_latest: str = "latest"
             data = json.loads(fp.read_text(encoding="utf-8"))
         except Exception:
             continue
-        if cmd and data.get("cmd") != cmd:
+        if cmd and data.get("cmd") != cmd and not ({cmd, data.get("cmd")} <= {"download", "batch-download"}):
             continue
         if data.get("status") == "resolved":
             continue

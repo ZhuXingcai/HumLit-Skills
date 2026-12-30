@@ -1,0 +1,12 @@
+{
+  "name": "humlit",
+  "version": "2.0.0-rc.1",
+  "description": "Auditable humanities and social-science academic research sub-skills (discover, library, manuscript, review-submit) backed by the humlit CLI.",
+  "author": {
+    "name": "ZhuXingcai"
+  },
+  "homepage": "https://github.com/ZhuXingcai/HumLit-Skills",
+  "repository": "https://github.com/ZhuXingcai/HumLit-Skills",
+  "license": "MIT",
+  "skills": "./skills"
+}

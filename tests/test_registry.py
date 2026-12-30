@@ -8,29 +8,39 @@ for _p in (str(SCRIPTS), str(SRC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from humlit.cli.registry import COMMANDS, modules_for  # noqa: E402
+from humlit.cli.registry import (  # noqa: E402
+    COMMANDS,
+    DEPRECATED_ALIASES,
+    PUBLIC_COMMANDS,
+    modules_for,
+)
 
-EXPECTED_COMMANDS = {
+EXPECTED_PUBLIC_COMMANDS = {
     "search", "batch-search", "trends", "citations",
-    "download", "batch-download",
-    "detail", "auth-cnki", "read-detail",
-    "review", "write", "validate", "topics", "projects", "library",
-    "cite", "export", "import", "zotero",
-    "write-docx", "patch-docx", "read-paper", "pdf-meta",
-    "data-table", "rebuttal",
+    "download", "auth-cnki", "read-detail",
+    "library", "review", "write", "validate", "topics",
+    "cite", "export", "import", "zotero", "cite-source",
+    "read-paper", "write-docx", "patch-docx", "data-table",
+    "format-check", "format-apply", "polish-signals",
+    "review-signals", "journal-check", "rebuttal",
+    "qual-code", "theory-match",
     "check", "clean-cache", "workflows",
-    "format-profile", "format-check", "format-apply",
-    "review-rubric", "review-signals",
-    "cite-source", "cite-source-template",
-    "polish-signals",
-    "journal-profile", "journal-check",
-    "qual-codebook-template", "qual-code",
-    "theory-catalog", "theory-match",
+}
+
+EXPECTED_DEPRECATED_ALIASES = {
+    "format-profile", "review-rubric", "journal-profile",
+    "cite-source-template", "qual-codebook-template", "theory-catalog",
+    "detail", "projects", "pdf-meta", "batch-download",
 }
 
 
 def test_all_commands_registered():
-    assert set(COMMANDS.keys()) == EXPECTED_COMMANDS
+    assert set(PUBLIC_COMMANDS.keys()) == EXPECTED_PUBLIC_COMMANDS
+    assert len(PUBLIC_COMMANDS) == 32
+    assert set(DEPRECATED_ALIASES.keys()) == EXPECTED_DEPRECATED_ALIASES
+    assert len(DEPRECATED_ALIASES) == 10
+    assert not (set(PUBLIC_COMMANDS) & set(DEPRECATED_ALIASES))
+    assert set(COMMANDS.keys()) == EXPECTED_PUBLIC_COMMANDS | EXPECTED_DEPRECATED_ALIASES
     assert len(COMMANDS) == 42
 
 
@@ -40,5 +50,4 @@ def test_modules_for_dedupes():
 
 
 def test_registry_values_are_strings_not_modules():
-    # 注册表只存路径字符串，保证不预导入
     assert all(isinstance(v, str) for v in COMMANDS.values())

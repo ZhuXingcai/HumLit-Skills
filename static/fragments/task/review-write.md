@@ -16,7 +16,7 @@
 
 | 用户意图 | cnki_feasible: true | cnki_feasible: false |
 |----------|--------------------|--------------------|
-| 写综述 / 引用建议 | 读 [工作流](../../../references/workflows.md#写文献综述)，脚本先建证据底稿，Agent 核对原文后完成 | 同左，搜索用 `--source api` |
+| 写综述 / 引用建议 | 读 [工作流](../../../references/workflows/retrieval-and-writing.md#写文献综述)，脚本先建证据底稿，Agent 核对原文后完成 | 同左，搜索用 `--source api` |
 | 选题分析 / 研究问题 | `topics`（基于 session/project） | 同左 |
 | 趋势/对比/笔记 | 见对应工作流 | 同左 |
 
@@ -24,8 +24,7 @@
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `projects` | 列出课题文献库 | |
-| `library` | 查看或管理课题文献库（LOD 0/筛选/SSOT/本地 PDF） | `--project` `--limit` `--head` `--set-intent` `--next-focus` `--screen` `--status` `--reason` `--add-root` `--label` `--scan-local` `--ssot-set` `--ssot-show` `--deprecate` `--replace-with` `--stale` `--resolve-stale` `--note` `--conflicts` |
+| `library` | 查看、列出或管理课题文献库（`--list-projects`/LOD 0/筛选/SSOT/本地 PDF） | `--list-projects` `--project` `--limit` `--head` `--set-intent` `--next-focus` `--screen` `--status` `--reason` `--add-root` `--label` `--scan-local` `--ssot-set` `--ssot-show` `--deprecate` `--replace-with` `--stale` `--resolve-stale` `--note` `--conflicts` |
 | `write` | 基于文献库生成大纲/有边界初稿/单节脚手架 | `--project` `--topic` `--limit` `--mode outline/draft/section` `--section` `--format markdown/docx` `--output` `--with-citations` `--citation-style` `--validate` `--raw` |
 | `validate` | 检查证据编号与词项重叠，不做语义蕴含判定 | `--project` `--topic` `--limit` `--file` |
 | `topics` | 基于当前语料覆盖生成待验证选题假设 | `--project` `--topic` `--limit` |
@@ -56,9 +55,9 @@
 
 ## 附件
 
-- [写文献综述](../../../references/workflows.md#写文献综述) — read-paper → 搜索 → 初筛 → 提炼 → cite
-- [引用建议](../../../references/workflows.md#引用建议) — 识别需引用句子 → 搜索匹配 → 区分必须/建议
-- [基于用户提供的 PDF 文献库](../../../references/workflows.md#基于用户提供的-pdf-文献库) — Glob 扫描 → 读取 → 筛选
-- [文献对比矩阵](../../../references/workflows.md#文献对比矩阵) — 多篇论文按维度结构化对比
-- [阅读笔记生成](../../../references/workflows.md#阅读笔记生成) — 按模板提取核心信息
+- [写文献综述](../../../references/workflows/retrieval-and-writing.md#写文献综述) — read-paper → 搜索 → 初筛 → 提炼 → cite
+- [引用建议](../../../references/workflows/retrieval-and-writing.md#引用建议) — 识别需引用句子 → 搜索匹配 → 区分必须/建议
+- [基于用户提供的 PDF 文献库](../../../references/workflows/retrieval-and-writing.md#基于用户提供的-pdf-文献库) — Glob 扫描 → 读取 → 筛选
+- [文献对比矩阵](../../../references/workflows/revision-and-analysis.md#文献对比矩阵) — 多篇论文按维度结构化对比
+- [阅读笔记生成](../../../references/workflows/revision-and-analysis.md#阅读笔记生成) — 按模板提取核心信息
 - `write` 用于生成有边界初稿（docx 只是输出格式），`review` 用于分析材料，`validate` 用于词项级预检。若 CNKI 题录缺摘要，优先叠加 `review --auto-detail --detail-top-n 5`，再由 Agent 核对和成稿。

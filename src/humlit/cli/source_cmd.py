@@ -25,7 +25,20 @@ def cmd_cite_source_template(args):
 
 
 def cmd_cite_source(args):
-    """史料条目 JSON → 脚注体 + GB/T 7714。"""
+    """史料条目 JSON → 脚注体 + GB/T 7714（也支持 --init-template --type）。"""
+    if getattr(args, "init_template", False):
+        if not getattr(args, "type", None):
+            from humlit.core.source_citation import SOURCE_CATEGORIES
+            _output({
+                "status": "error",
+                "code": "SOURCE_TYPE_REQUIRED",
+                "message": "使用 --init-template 时请指定 --type",
+                "valid": list(SOURCE_CATEGORIES),
+            })
+            return
+        cmd_cite_source_template(args)
+        return
+
     from humlit.core.source_citation import format_source_entry
 
     if args.stdin:
@@ -68,17 +81,22 @@ def cmd_cite_source(args):
         _output({"status": "success", "count": len(results), "style": args.style, "entries": results})
 
 
-def add_parser(sub):
-    # cite-source-template
-    p_tpl = sub.add_parser("cite-source-template", help="输出史料字段模板（按类型）")
-    p_tpl.add_argument("--type", required=True,
-                       help="史料类型: ancient/archive/gazetteer/epigraph/periodical/genealogy/oral")
-    p_tpl.add_argument("--output", help="模板输出路径（默认打印）")
-    p_tpl.set_defaults(func=cmd_cite_source_template)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # cite-source-template（兼容别名）
+    if include_deprecated:
+        p_tpl = sub.add_parser("cite-source-template", help="输出史料字段模板（兼容别名，推荐 cite-source --init-template --type）")
+        p_tpl.add_argument("--type", required=True,
+                           help="史料类型: ancient/archive/gazetteer/epigraph/periodical/genealogy/oral")
+        p_tpl.add_argument("--output", help="模板输出路径（默认打印）")
+        p_tpl.set_defaults(func=cmd_cite_source_template)
 
     # cite-source
-    p_src = sub.add_parser("cite-source", help="史料条目 JSON → 脚注体 + GB/T 7714")
+    p_src = sub.add_parser("cite-source", help="史料条目 JSON → 脚注体 + GB/T 7714（也支持 --init-template）")
     p_src.add_argument("filepath", nargs="?", help="史料条目 JSON 文件（单条或数组）")
+    p_src.add_argument("--init-template", action="store_true", help="输出指定史料类型的字段模板")
+    p_src.add_argument("--type", default=None,
+                       help="配合 --init-template 指定史料类型: ancient/archive/gazetteer/epigraph/periodical/genealogy/oral")
+    p_src.add_argument("--output", default=None, help="配合 --init-template 指定模板输出路径")
     p_src.add_argument("--stdin", action="store_true", help="从标准输入读 JSON")
     p_src.add_argument("--style", choices=["footnote", "gbt7714", "both"], default="both",
                        help="输出体例（默认 both）")

@@ -1,0 +1,4 @@
+interface:
+  display_name: "HumLit Library"
+  short_description: "课题底账与LOD 0快照、文献综述证据脚手架、选题校验、GB/T 7714引用、Zotero与史料引注"
+  default_prompt: "使用 humlit-library 查看当前课题 HEAD 快照，整理文献综述证据或导出 GB/T 7714 参考文献。"

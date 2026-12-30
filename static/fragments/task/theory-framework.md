@@ -15,15 +15,14 @@
 ## 决策流程
 
 1. **据研究问题找候选** → `theory-match --keywords "信任,社会资本,弱关系"`（逗号分隔），得按关键词重叠排序的候选理论 + 命中词。
-2. **浏览学科全貌** → `theory-catalog --discipline 社会学`（或 `--query 制度`）看某学科/某主题相关理论。
+2. **浏览学科全貌** → `theory-match --list --discipline 社会学`（或 `--query 制度`）看某学科/某主题相关理论。
 3. **判断与搭建** → Agent 据候选回到原典与本领域文献核对，判断**理论适配度**，与研究问题对接，搭建框架（通常 1 主理论 + 0-2 补充视角，避免堆砌）。脚本只给有依据的备选，不替代学术判断。
 
 ## 命令
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `theory-match` | 据关键词匹配候选理论 | `--keywords "a,b,c"`（必需） `--top N`（默认8） `--discipline` `--library` `--raw` |
-| `theory-catalog` | 浏览/检索理论库 | `--discipline <学科>` `--query <词>` `--library` `--raw` |
+| `theory-match` | 据关键词匹配候选理论，或 `--list` 浏览理论库 | `--keywords "a,b,c"` `--list` `--query <词>` `--top N` `--discipline` `--library` `--raw` |
 
 ## 学科与覆盖
 

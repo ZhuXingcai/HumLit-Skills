@@ -56,6 +56,6 @@ network_access = true
 
 - **Exit code 49**：Claude Code 子 agent 权限拒绝，需在 Bash/PowerShell 工具调用时添加 `dangerouslyDisableSandbox: true`
 - **Gemini CLI sandbox denial / Operation not permitted**：批准 Sandbox Expansion Request，或调整 sandbox profile、挂载、代理、tool sandboxing 后重试；浏览器自动化失败时切换到有 GUI 权限的本机会话
-- **Exit code 127**：命令未找到，需按 [Python 解释器发现](python-discovery.md#python-解释器发现) 流程重新解析 Python 命令（Windows 优先用 `py -3`）
+- **Exit code 127**：命令未找到，需按 [CLI 入口解析](python-discovery.md#cli-入口解析) 流程重新解析 `humlit` 或 Python 命令（Windows 优先用 `py -3`）
 
 详见 [Windows/中文环境约束与故障排查](../../references/environment.md)。

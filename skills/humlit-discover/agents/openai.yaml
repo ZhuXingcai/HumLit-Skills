@@ -1,0 +1,4 @@
+interface:
+  display_name: "HumLit Discover"
+  short_description: "学术文献检索、国际核心与预警筛选、引文追踪、OA/合法CNKI全文获取与环境运维"
+  default_prompt: "使用 humlit-discover 帮我检索近五年相关中文核心或国际 SSCI/SCI 文献并检查本机环境。"

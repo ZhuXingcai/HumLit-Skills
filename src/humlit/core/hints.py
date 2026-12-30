@@ -20,6 +20,20 @@ COOLDOWN_SECONDS = {"P0": 0, "P1": 1800, "P2": 3600}
 MAX_HINTS = 3
 _SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9._:/-]+$")
 _SAFE_PROJECT_RE = re.compile(r"^[\w._ -]+$")
+_ACTIVE_DEPRECATION: Optional[Dict[str, str]] = None
+
+
+def set_active_deprecation(alias: Optional[str], replacement: Optional[str]) -> None:
+    """Record or clear the active deprecated CLI alias for the current invocation."""
+    global _ACTIVE_DEPRECATION
+    if alias and replacement:
+        _ACTIVE_DEPRECATION = {
+            "alias": str(alias),
+            "replacement": str(replacement),
+            "removal_version": "3.0.0",
+        }
+    else:
+        _ACTIVE_DEPRECATION = None
 
 
 def _safe_token(value: Any, fallback: str = "") -> str:
@@ -41,7 +55,7 @@ def _cmd_for_run_id(run_id: str) -> str:
         return "batch-search"
     if run_id.startswith("rd_"):
         return "read-detail"
-    return "batch-download"
+    return "download"
 
 
 def make_hint(
@@ -171,7 +185,9 @@ def derive_contextual_hints(payload: Dict[str, Any]) -> List[Dict[str, str]]:
     # 2. Retry failed batch run
     run_id = _safe_token(payload.get("run_id"), "")
     retry_failed = int(payload.get("retryable_failed") or 0)
-    cmd_name = _safe_token(payload.get("cmd"), "batch-download")
+    cmd_name = _safe_token(payload.get("cmd"), "download")
+    if cmd_name == "batch-download":
+        cmd_name = "download"
     if run_id and retry_failed > 0:
         hints.append(make_hint(
             "H_BATCH_RETRY_FAILED", "P1",
@@ -211,7 +227,7 @@ def derive_contextual_hints(payload: Dict[str, Any]) -> List[Dict[str, str]]:
             "H_PDF_SCAN_OCR_NEEDED", "P1",
             f"目标 PDF 可提取文本层比例仅 {pct}%，疑似扫描件或字体映射异常。",
             "切勿基于缺失文本推断原文结论，请先 OCR 预处理或人工核查。",
-            "humlit pdf-meta <file.pdf> --quality",
+            "humlit read-paper <file.pdf> --quality",
             f"pdf_ocr:{pct}",
         ))
 
@@ -287,6 +303,12 @@ def emit_payload(
                     "total_bytes": len(serialized.encode("utf-8")),
                 },
             }
+
+    if _ACTIVE_DEPRECATION is not None:
+        out_obj = dict(out_obj)
+        harness = dict(out_obj.get("_harness") or {})
+        harness["deprecated_alias"] = dict(_ACTIVE_DEPRECATION)
+        out_obj["_harness"] = harness
 
     if kept_hints:
         if active_channel == "stderr":

@@ -1,0 +1,4 @@
+interface:
+  display_name: "HumLit Manuscript"
+  short_description: "学术Word/PDF长文切片与原生批注、实证三线表与问卷质控、学位论文格式脱敏与中文学术润色"
+  default_prompt: "使用 humlit-manuscript 读取我的论文草稿、生成实证三线表，或检查学位论文格式与学术表达。"

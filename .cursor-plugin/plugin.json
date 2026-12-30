@@ -1,0 +1,12 @@
+{
+  "name": "humlit-skills",
+  "displayName": "HumLit Skills",
+  "version": "2.0.0-rc.1",
+  "description": "Auditable academic research sub-skills for literature discovery, library and citation management, manuscript formatting, and peer-review submission.",
+  "author": {
+    "name": "ZhuXingcai"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/ZhuXingcai/HumLit-Skills",
+  "skills": "./skills"
+}

@@ -978,6 +978,10 @@ def cmd_projects(args):
 
 
 def cmd_library(args):
+    if getattr(args, "list_projects", False):
+        cmd_projects(args)
+        return
+
     from humlit.cli._library_ext import handle_library_extended
     from humlit.core.ledger import canonical_paper_id, read_session_envelope
 
@@ -1002,13 +1006,15 @@ def cmd_library(args):
     _output({"status": "success", "project": project, "count": len(papers), "results": rows})
 
 
-def add_parser(sub):
-    # projects
-    p_projects = sub.add_parser("projects", help="列出课题文献库")
-    p_projects.set_defaults(func=cmd_projects)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # projects（兼容别名）
+    if include_deprecated:
+        p_projects = sub.add_parser("projects", help="列出课题文献库（兼容别名，推荐 library --list-projects）")
+        p_projects.set_defaults(func=cmd_projects)
 
     # library
-    p_library = sub.add_parser("library", help="查看当前或指定课题文献库（支持 LOD 0 快照、漏斗筛选、SSOT 与本地 PDF 扫描）")
+    p_library = sub.add_parser("library", help="查看当前或指定课题文献库（支持 --list-projects、LOD 0 快照、漏斗筛选、SSOT 与本地 PDF 扫描）")
+    p_library.add_argument("--list-projects", action="store_true", help="列出所有课题文献库（替代旧命令 projects）")
     p_library.add_argument("--project", help="课题文献库名称")
     p_library.add_argument("--limit", type=int, help="最多显示前 N 篇")
     p_library.add_argument("--head", action="store_true", help="输出 LOD 0 课题 HEAD 快照（<=500 字零探路总览）")

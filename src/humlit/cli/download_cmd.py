@@ -11,9 +11,9 @@ from urllib.parse import urlparse
 from humlit.core.search import resolve_crossref, resolve_openalex_oa, resolve_unpaywall
 from humlit.cli._common import (
     CITATION_STYLE_CHOICES,
-    _output, _load_session, _session_project,
-    _merge_fallback_download, attach_download_report,
+    _output,
 )
+from humlit.cli._download_batch import run_batch_download
 
 
 MAX_OA_PDF_BYTES = 100 * 1024 * 1024
@@ -187,9 +187,32 @@ def _doi_filename(doi: str) -> str:
 def cmd_download(args):
     from humlit.core.config import get as cfg_get
 
-    target = args.target
-    from humlit.core.cnki import batch_download_cnki
+    targets = list(getattr(args, "targets", None) or [])
+    legacy_target = getattr(args, "target", None)
+    if legacy_target and not targets:
+        targets = [legacy_target]
+    is_batch = (
+        len(targets) > 1
+        or bool(getattr(args, "from_session", False))
+        or bool(getattr(args, "retry_failed", None))
+    )
+    if getattr(args, "doi", None) and is_batch:
+        _output({
+            "status": "error",
+            "code": "CONFLICTING_ARGS",
+            "message": "--doi 单篇 OA 下载不能与多 URL / --from-session / --retry-failed 批量模式同时使用",
+        })
+        return
+    if is_batch:
+        run_batch_download(
+            args,
+            is_cnki_url=_is_cnki_url,
+            raw_urls=targets,
+            checkpoint_cmd="download",
+        )
+        return
 
+    target = targets[0] if targets else None
     save_dir = args.dir if args.dir != "./papers" else cfg_get("save_dir", "./papers")
 
     if args.doi:
@@ -259,126 +282,53 @@ def cmd_download(args):
 
 
 def cmd_batch_download(args):
-    """批量下载：浏览器只启动一次，多标签页并行下载"""
-    from humlit.core.config import get as cfg_get
-    from humlit.core.ledger import load_run_checkpoint, resolve_run_checkpoint, save_run_checkpoint
-
-    retry_ref = getattr(args, "retry_failed", None)
-    prev_run_id: Optional[str] = None
-    session_data: List[Dict[str, Any]] = []
-    if retry_ref:
-        cp = load_run_checkpoint(_session_project(args), str(retry_ref), cmd="batch-download")
-        if not cp or not cp.get("failed"):
-            _output({"status": "warning", "code": "NO_RETRYABLE_RUN", "message": "未找到可重试的 batch-download 失败检查点"})
-            return
-        prev_run_id = str(cp.get("run_id") or "") or None
-        urls = [str(item.get("url") or "") for item in cp["failed"] if isinstance(item, dict) and item.get("url")]
-    else:
-        urls = list(args.urls) if args.urls else []
-
-    if args.from_session and not retry_ref:
-        session_data = _load_session(_session_project(args))
-        if not session_data:
-            _output({"status": "error", "code": "NO_SESSION",
-                     "message": "没有搜索记录，请先执行 search 或 batch-search"})
-            return
-        top_n = args.top_n or len(session_data)
-        session_urls = [p.get("url") for p in session_data[:top_n]
-                        if isinstance(p, dict) and p.get("url")]
-        urls.extend(session_urls)
-
-    if not urls:
-        _output({"status": "error", "code": "NO_URLS",
-                 "message": "未提供下载 URL（可用 --from-session 从上次搜索结果读取）"})
-        return
-    invalid_urls = [url for url in urls if not _is_cnki_url(str(url))]
-    if invalid_urls:
-        _output({
-            "status": "error",
-            "code": "UNSUPPORTED_URL",
-            "message": "批量下载仅接受合法的 CNKI http/https URL",
-            "invalid_urls": invalid_urls[:10],
-        })
-        return
-
-    from humlit.core.cnki import batch_download_cnki
-
-    save_dir = args.dir if args.dir != "./papers" else cfg_get("save_dir", "./papers")
-    result = batch_download_cnki(
-        urls=urls,
-        save_dir=save_dir,
-        file_format=args.file_format or "pdf",
+    """兼容旧命令 batch-download，复用批量下载内核。"""
+    run_batch_download(
+        args,
+        is_cnki_url=_is_cnki_url,
+        raw_urls=list(getattr(args, "urls", None) or []),
+        checkpoint_cmd="download",
     )
-    fallback_format = getattr(args, "fallback_format", None)
-    if fallback_format:
-        failed_urls = [
-            err.get("url") for err in (result.get("errors") or [])
-            if isinstance(err, dict)
-            and err.get("url")
-            and err.get("code") == "DOWNLOAD_BTN_NOT_FOUND"
-        ]
-        if failed_urls:
-            fallback_result = batch_download_cnki(
-                urls=failed_urls,
-                save_dir=save_dir,
-                file_format=fallback_format,
-            )
-            result = _merge_fallback_download(result, fallback_result)
-    if not getattr(args, "no_report", False):
-        result = attach_download_report(
-            result,
-            save_dir=save_dir,
-            session_papers=session_data,
-            requested_urls=urls,
-            citation_style=getattr(args, "citation_style", "gbt7714") or "gbt7714",
-            file_format=args.file_format or "pdf",
-            report_output=getattr(args, "report_output", None),
-        )
-    failed_items = [e for e in (result.get("errors") or []) if isinstance(e, dict) and e.get("url")]
-    if failed_items:
-        raw_ok = result.get("results") or result.get("downloaded") or []
-        ok_items = [d.get("url", "") for d in raw_ok if isinstance(d, dict)]
-        run_id = save_run_checkpoint(
-            _session_project(args), "batch-download", urls, ok_items, failed_items
-        )
-        result["run_id"] = run_id
-        result["retryable_failed"] = len(failed_items)
-        result["cmd"] = "batch-download"
-        if prev_run_id and prev_run_id != run_id:
-            resolve_run_checkpoint(_session_project(args), prev_run_id, note=f"superseded by {run_id}")
-    elif prev_run_id:
-        resolve_run_checkpoint(_session_project(args), prev_run_id, note="retry succeeded")
-        result["resolved_run_id"] = prev_run_id
-
-    _output(result)
 
 
-def add_parser(sub):
-    # download
-    p_download = sub.add_parser("download", help="下载知网论文，或按 DOI 验证并保存 OA PDF")
-    p_download.add_argument("target", nargs="?", help="知网论文 URL")
-    p_download.add_argument("--doi", help="通过 DOI 解析并下载合法 OA PDF")
+def add_parser(sub, *, include_deprecated: bool = True):
+    # download（统一单篇 DOI/URL 与多篇/会话批量下载）
+    p_download = sub.add_parser("download", help="下载知网论文（单篇或批量），或按 DOI 验证并保存 OA PDF")
+    p_download.add_argument("targets", nargs="*", help="知网论文 URL（1 个为单篇；多个自动走批量）")
+    p_download.add_argument("--doi", help="通过 DOI 解析并下载合法 OA PDF（仅单篇模式）")
+    p_download.add_argument("--from-session", action="store_true",
+                            help="批量模式：从上次搜索结果（session.json）读取 URL")
+    p_download.add_argument("--top-n", type=int, help="配合 --from-session，只下载前 N 篇")
     p_download.add_argument("--dir", default="./papers", help="保存目录")
     p_download.add_argument("--file-format", choices=["pdf", "caj"], default="pdf")
+    p_download.add_argument("--fallback-format", choices=["caj"], default=None,
+                            help="批量模式主格式失败时的兜底格式")
+    p_download.add_argument("--citation-style", choices=CITATION_STYLE_CHOICES,
+                            default="gbt7714", help="批量下载清单引用格式")
+    p_download.add_argument("--report-output", help="批量下载清单输出路径（默认写入下载目录）")
+    p_download.add_argument("--no-report", action="store_true", help="批量模式不生成下载清单")
+    p_download.add_argument("--retry-failed", nargs="?", const="latest", default=None,
+                            help="续跑指定或最近一次 download/batch-download 失败检查点")
+    p_download.add_argument("--project", help="课题文献库名称；配合 --from-session/--retry-failed 使用")
     p_download.add_argument("--link-only", action="store_true",
                             help="DOI 模式仅返回 OA 链接，不下载文件")
     p_download.set_defaults(func=cmd_download)
 
-    # batch-download
-    p_bdl = sub.add_parser("batch-download", help="批量下载知网论文（一次启动浏览器）")
-    p_bdl.add_argument("urls", nargs="*", help="知网论文 URL 列表（可选，也可用 --from-session）")
-    p_bdl.add_argument("--from-session", action="store_true",
-                       help="从上次搜索结果（session.json）读取 URL")
-    p_bdl.add_argument("--top-n", type=int, help="配合 --from-session，只下载前 N 篇")
-    p_bdl.add_argument("--dir", default="./papers", help="保存目录")
-    p_bdl.add_argument("--file-format", choices=["pdf", "caj"], default="pdf")
-    p_bdl.add_argument("--fallback-format", choices=["caj"], default=None,
-                       help="主格式失败时的兜底格式；例如 PDF 按钮不存在时尝试 CAJ")
-    p_bdl.add_argument("--citation-style", choices=CITATION_STYLE_CHOICES,
-                       default="gbt7714", help="下载清单引用格式")
-    p_bdl.add_argument("--report-output", help="下载清单输出路径（默认写入下载目录）")
-    p_bdl.add_argument("--no-report", action="store_true", help="不生成下载清单")
-    p_bdl.add_argument("--retry-failed", nargs="?", const="latest", default=None,
-                       help="续跑指定或最近一次 batch-download 失败检查点")
-    p_bdl.add_argument("--project", help="课题文献库名称；配合 --from-session 使用")
-    p_bdl.set_defaults(func=cmd_batch_download)
+    if include_deprecated:
+        p_bdl = sub.add_parser("batch-download", help="批量下载知网论文（兼容别名，推荐 download）")
+        p_bdl.add_argument("urls", nargs="*", help="知网论文 URL 列表（可选，也可用 --from-session）")
+        p_bdl.add_argument("--from-session", action="store_true",
+                           help="从上次搜索结果（session.json）读取 URL")
+        p_bdl.add_argument("--top-n", type=int, help="配合 --from-session，只下载前 N 篇")
+        p_bdl.add_argument("--dir", default="./papers", help="保存目录")
+        p_bdl.add_argument("--file-format", choices=["pdf", "caj"], default="pdf")
+        p_bdl.add_argument("--fallback-format", choices=["caj"], default=None,
+                           help="主格式失败时的兜底格式；例如 PDF 按钮不存在时尝试 CAJ")
+        p_bdl.add_argument("--citation-style", choices=CITATION_STYLE_CHOICES,
+                           default="gbt7714", help="下载清单引用格式")
+        p_bdl.add_argument("--report-output", help="下载清单输出路径（默认写入下载目录）")
+        p_bdl.add_argument("--no-report", action="store_true", help="不生成下载清单")
+        p_bdl.add_argument("--retry-failed", nargs="?", const="latest", default=None,
+                           help="续跑指定或最近一次 batch-download 失败检查点")
+        p_bdl.add_argument("--project", help="课题文献库名称；配合 --from-session 使用")
+        p_bdl.set_defaults(func=cmd_batch_download)

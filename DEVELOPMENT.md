@@ -46,9 +46,10 @@ python ./.trellis/scripts/task.py list
 5. On the other device, fetch/pull, initialize the local Trellis developer
    identity, recreate `.venv`, and run `get_context.py` before editing.
 
-Trellis `.developer`, `.current-task`, and runtime hook state are intentionally
-device-local. Task PRDs, project specs, and journals are tracked and form the
-handoff record.
+Trellis `.developer`, `.current-task`, `.agents/skills/trellis-*` (regenerated locally via `trellis update`), and runtime hook state are intentionally
+device-local and kept out of public Git tracking so multi-host skill discovery
+only exposes `skills/humlit-*`. Task PRDs, project specs, and journals are
+tracked and form the handoff record.
 
 ## Baseline Verification
 

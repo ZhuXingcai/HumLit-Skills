@@ -84,13 +84,26 @@ def _resolve_profile(profile_path: str):
 
 
 def cmd_format_check(args):
-    """格式 linter：对照 profile / 渲染 PDF / SSOT 黑名单输出问题清单。"""
+    """格式 linter：对照 profile / 渲染 PDF / SSOT 黑名单输出问题清单，或初始化/校验 profile。"""
+    if getattr(args, "init_profile", False) or getattr(args, "validate_profile", None):
+        from argparse import Namespace
+        cmd_format_profile(Namespace(
+            template=bool(getattr(args, "init_profile", False)),
+            validate=getattr(args, "validate_profile", None),
+            output=getattr(args, "output", None),
+        ))
+        return
+
     from humlit.core.thesis_format import check as C
 
     profile_arg = getattr(args, "profile", None)
     render_pdf = getattr(args, "render_pdf", None)
     check_ssot = bool(getattr(args, "check_ssot", False))
     project = getattr(args, "project", None)
+
+    if not getattr(args, "filepath", None):
+        _output({"status": "error", "code": "FILE_REQUIRED", "message": "请提供待检论文文件路径，或使用 --init-profile / --validate-profile"})
+        return
 
     if not profile_arg and not render_pdf and not check_ssot:
         _output({"status": "error", "code": "PROFILE_REQUIRED", "message": "请提供 --profile，或指定 --render-pdf / --check-ssot"})
@@ -206,17 +219,21 @@ def cmd_format_apply(args):
     _output(res)
 
 
-def add_parser(sub):
-    # format-profile
-    p_prof = sub.add_parser("format-profile", help="生成 profile 模板 / 校验 profile")
-    p_prof.add_argument("--template", action="store_true", help="输出 profile 模板（默认动作）")
-    p_prof.add_argument("--validate", help="校验指定 profile JSON 文件")
-    p_prof.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
-    p_prof.set_defaults(func=cmd_format_profile)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # format-profile（兼容别名）
+    if include_deprecated:
+        p_prof = sub.add_parser("format-profile", help="生成 profile 模板 / 校验 profile（兼容别名，推荐 format-check --init-profile/--validate-profile）")
+        p_prof.add_argument("--template", action="store_true", help="输出 profile 模板（默认动作）")
+        p_prof.add_argument("--validate", help="校验指定 profile JSON 文件")
+        p_prof.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
+        p_prof.set_defaults(func=cmd_format_profile)
 
     # format-check
-    p_chk = sub.add_parser("format-check", help="检测论文是否符合 profile 格式规范、渲染 PDF 与 SSOT 黑名单")
-    p_chk.add_argument("filepath", help="论文文件（.docx/.md）")
+    p_chk = sub.add_parser("format-check", help="检测论文格式、渲染 PDF 与 SSOT 黑名单（也支持 --init-profile / --validate-profile）")
+    p_chk.add_argument("filepath", nargs="?", help="论文文件（.docx/.md）")
+    p_chk.add_argument("--init-profile", action="store_true", help="输出格式 profile 模板")
+    p_chk.add_argument("--validate-profile", help="校验指定格式 profile JSON 文件")
+    p_chk.add_argument("--output", help="配合 --init-profile 指定模板输出路径")
     p_chk.add_argument("--profile", required=False, default=None, help="格式规范 profile JSON（仅跑 --render-pdf/--check-ssot 时可省略）")
     p_chk.add_argument("--render-pdf", default=None, help="可选：导出的渲染 PDF 路径，检测孤页/目录偏移/越界/孤行标题/元数据泄露")
     p_chk.add_argument("--check-ssot", action="store_true", help="对照课题 ssot.json 检查废弃口径命中")

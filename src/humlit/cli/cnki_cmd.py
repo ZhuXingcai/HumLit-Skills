@@ -59,7 +59,11 @@ def cmd_auth_cnki(args):
 
 
 def cmd_read_detail(args):
-    """对会话中的论文批量获取摘要/全文（支持本地 PDF 离线提取、硕博 --toc 与 --section 章节切片）"""
+    """对会话中的论文批量获取摘要/全文（支持 --url 单篇直查、本地 PDF、硕博目录与章节切片）"""
+    if getattr(args, "url", None):
+        cmd_detail(args)
+        return
+
     from humlit.core.cnki import batch_read_detail
     from humlit.core.ledger import load_run_checkpoint, resolve_run_checkpoint, save_run_checkpoint
 
@@ -253,11 +257,12 @@ def cmd_read_detail(args):
     _output(payload)
 
 
-def add_parser(sub):
-    # detail
-    p_detail = sub.add_parser("detail", help="获取知网论文详情")
-    p_detail.add_argument("url", help="知网论文详情页 URL")
-    p_detail.set_defaults(func=cmd_detail)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # detail（兼容别名）
+    if include_deprecated:
+        p_detail = sub.add_parser("detail", help="获取知网论文详情（兼容别名，推荐 read-detail --url）")
+        p_detail.add_argument("url", help="知网论文详情页 URL")
+        p_detail.set_defaults(func=cmd_detail)
 
     # auth-cnki
     p_auth = sub.add_parser("auth-cnki", help="打开知网校外认证入口并保存浏览器会话")
@@ -288,7 +293,8 @@ def add_parser(sub):
     p_auth.set_defaults(func=cmd_auth_cnki)
 
     # read-detail
-    p_read = sub.add_parser("read-detail", help="批量获取论文摘要/全文（支持本地 PDF、硕博目录与章节切片）")
+    p_read = sub.add_parser("read-detail", help="获取论文摘要/全文（支持 --url 单篇直查、本地 PDF、硕博目录与章节切片）")
+    p_read.add_argument("--url", default=None, help="直接查询单篇知网论文详情页 URL（无需已有会话）")
     p_read.add_argument("--top-n", type=int, default=5,
                         help="获取前 N 篇论文的详情（默认 5）")
     p_read.add_argument("--indices", type=str, default=None,

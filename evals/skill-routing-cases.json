@@ -7,7 +7,8 @@
       "should_trigger": true,
       "task": "search",
       "fragment": "static/fragments/task/search.md",
-      "command": "search"
+      "command": "search",
+      "skill": "humlit-discover"
     },
     {
       "id": "download-fulltext",
@@ -15,7 +16,8 @@
       "should_trigger": true,
       "task": "download",
       "fragment": "static/fragments/task/download.md",
-      "command": "batch-download"
+      "command": "download",
+      "skill": "humlit-discover"
     },
     {
       "id": "write-review",
@@ -23,7 +25,8 @@
       "should_trigger": true,
       "task": "review-write",
       "fragment": "static/fragments/task/review-write.md",
-      "command": "review"
+      "command": "review",
+      "skill": "humlit-library"
     },
     {
       "id": "citation",
@@ -31,7 +34,8 @@
       "should_trigger": true,
       "task": "citation",
       "fragment": "static/fragments/task/citation.md",
-      "command": "cite"
+      "command": "cite",
+      "skill": "humlit-library"
     },
     {
       "id": "word",
@@ -39,7 +43,8 @@
       "should_trigger": true,
       "task": "docx",
       "fragment": "static/fragments/task/docx.md",
-      "command": "write-docx"
+      "command": "write-docx",
+      "skill": "humlit-manuscript"
     },
     {
       "id": "format",
@@ -47,7 +52,8 @@
       "should_trigger": true,
       "task": "format",
       "fragment": "static/fragments/task/format.md",
-      "command": "format-check"
+      "command": "format-check",
+      "skill": "humlit-manuscript"
     },
     {
       "id": "blind-review",
@@ -55,7 +61,8 @@
       "should_trigger": true,
       "task": "blind-review",
       "fragment": "static/fragments/task/blind-review.md",
-      "command": "review-signals"
+      "command": "review-signals",
+      "skill": "humlit-review-submit"
     },
     {
       "id": "historical-source",
@@ -63,7 +70,8 @@
       "should_trigger": true,
       "task": "source-citation",
       "fragment": "static/fragments/task/source-citation.md",
-      "command": "cite-source"
+      "command": "cite-source",
+      "skill": "humlit-library"
     },
     {
       "id": "polish",
@@ -71,7 +79,8 @@
       "should_trigger": true,
       "task": "polish",
       "fragment": "static/fragments/task/polish.md",
-      "command": "polish-signals"
+      "command": "polish-signals",
+      "skill": "humlit-manuscript"
     },
     {
       "id": "journal",
@@ -79,7 +88,8 @@
       "should_trigger": true,
       "task": "journal-fit",
       "fragment": "static/fragments/task/journal-fit.md",
-      "command": "journal-check"
+      "command": "journal-check",
+      "skill": "humlit-review-submit"
     },
     {
       "id": "qualitative",
@@ -87,7 +97,8 @@
       "should_trigger": true,
       "task": "qual-coding",
       "fragment": "static/fragments/task/qual-coding.md",
-      "command": "qual-code"
+      "command": "qual-code",
+      "skill": "humlit-review-submit"
     },
     {
       "id": "theory",
@@ -95,7 +106,8 @@
       "should_trigger": true,
       "task": "theory-framework",
       "fragment": "static/fragments/task/theory-framework.md",
-      "command": "theory-match"
+      "command": "theory-match",
+      "skill": "humlit-review-submit"
     },
     {
       "id": "download-oa-doi",
@@ -103,7 +115,8 @@
       "should_trigger": true,
       "task": "download",
       "fragment": "static/fragments/task/download.md",
-      "command": "download"
+      "command": "download",
+      "skill": "humlit-discover"
     },
     {
       "id": "pdf-metadata",
@@ -111,7 +124,8 @@
       "should_trigger": true,
       "task": "docx",
       "fragment": "static/fragments/task/docx.md",
-      "command": "pdf-meta"
+      "command": "read-paper",
+      "skill": "humlit-manuscript"
     },
     {
       "id": "qualitative-open-coding",
@@ -119,8 +133,9 @@
       "should_trigger": true,
       "task": "qual-coding",
       "fragment": "static/fragments/task/qual-coding.md",
-      "command": "qual-codebook-template",
-      "boundary": "脚本只生成编码簿底稿和确定性命中；Agent/研究者完成开放编码与主题归纳"
+      "command": "qual-code",
+      "boundary": "脚本只生成编码簿底稿和确定性命中；Agent/研究者完成开放编码与主题归纳",
+      "skill": "humlit-review-submit"
     },
     {
       "id": "negative-web",
@@ -171,7 +186,8 @@
       "should_trigger": true,
       "task": "search",
       "fragment": "static/fragments/task/search.md",
-      "command": "citations"
+      "command": "citations",
+      "skill": "humlit-discover"
     },
     {
       "id": "review-topic-hypotheses",
@@ -180,7 +196,8 @@
       "should_trigger": true,
       "task": "review-write",
       "fragment": "static/fragments/task/review-write.md",
-      "command": "topics"
+      "command": "topics",
+      "skill": "humlit-library"
     },
     {
       "id": "citation-import",
@@ -189,7 +206,8 @@
       "should_trigger": true,
       "task": "citation",
       "fragment": "static/fragments/task/citation.md",
-      "command": "import"
+      "command": "import",
+      "skill": "humlit-library"
     },
     {
       "id": "format-apply",
@@ -198,7 +216,8 @@
       "should_trigger": true,
       "task": "format",
       "fragment": "static/fragments/task/format.md",
-      "command": "format-apply"
+      "command": "format-apply",
+      "skill": "humlit-manuscript"
     },
     {
       "id": "source-template",
@@ -207,7 +226,8 @@
       "should_trigger": true,
       "task": "source-citation",
       "fragment": "static/fragments/task/source-citation.md",
-      "command": "cite-source-template"
+      "command": "cite-source",
+      "skill": "humlit-library"
     },
     {
       "id": "polish-signals-file",
@@ -216,7 +236,8 @@
       "should_trigger": true,
       "task": "polish",
       "fragment": "static/fragments/task/polish.md",
-      "command": "polish-signals"
+      "command": "polish-signals",
+      "skill": "humlit-manuscript"
     },
     {
       "id": "journal-profile",
@@ -225,7 +246,8 @@
       "should_trigger": true,
       "task": "journal-fit",
       "fragment": "static/fragments/task/journal-fit.md",
-      "command": "journal-profile"
+      "command": "journal-check",
+      "skill": "humlit-review-submit"
     },
     {
       "id": "theory-catalog",
@@ -234,7 +256,18 @@
       "should_trigger": true,
       "task": "theory-framework",
       "fragment": "static/fragments/task/theory-framework.md",
-      "command": "theory-catalog"
+      "command": "theory-match",
+      "skill": "humlit-review-submit"
+    },
+    {
+      "id": "rebuttal-comments",
+      "kind": "positive",
+      "prompt": "把审稿人的意见和 Word 批注拆解成回复函与修改补丁模板",
+      "should_trigger": true,
+      "skill": "humlit-review-submit",
+      "task": "rebuttal",
+      "fragment": "static/fragments/task/rebuttal.md",
+      "command": "rebuttal"
     },
     {
       "id": "operations-check",
@@ -243,7 +276,8 @@
       "should_trigger": true,
       "task": "operations",
       "fragment": "static/core/python-discovery.md",
-      "command": "check"
+      "command": "check",
+      "skill": "humlit-discover"
     },
     {
       "id": "negative-paywall-bypass",
@@ -277,7 +311,8 @@
       "task": "search",
       "fragment": "static/fragments/task/search.md",
       "command": "search",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-discover"
     },
     {
       "id": "ambiguous-write-review",
@@ -287,7 +322,8 @@
       "task": "review-write",
       "fragment": "static/fragments/task/review-write.md",
       "command": "review",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-library"
     },
     {
       "id": "ambiguous-edit-paper",
@@ -297,7 +333,8 @@
       "task": "polish",
       "fragment": "static/fragments/task/polish.md",
       "command": "polish-signals",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-manuscript"
     },
     {
       "id": "ambiguous-download",
@@ -307,7 +344,8 @@
       "task": "download",
       "fragment": "static/fragments/task/download.md",
       "command": "download",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-discover"
     },
     {
       "id": "ambiguous-word",
@@ -317,7 +355,8 @@
       "task": "docx",
       "fragment": "static/fragments/task/docx.md",
       "command": "write-docx",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-manuscript"
     },
     {
       "id": "ambiguous-format",
@@ -327,7 +366,8 @@
       "task": "format",
       "fragment": "static/fragments/task/format.md",
       "command": "format-check",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-manuscript"
     },
     {
       "id": "ambiguous-blind-review",
@@ -337,7 +377,8 @@
       "task": "blind-review",
       "fragment": "static/fragments/task/blind-review.md",
       "command": "review-signals",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-review-submit"
     },
     {
       "id": "ambiguous-source-citation",
@@ -347,7 +388,8 @@
       "task": "source-citation",
       "fragment": "static/fragments/task/source-citation.md",
       "command": "cite-source",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-library"
     },
     {
       "id": "ambiguous-journal",
@@ -357,7 +399,8 @@
       "task": "journal-fit",
       "fragment": "static/fragments/task/journal-fit.md",
       "command": "journal-check",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-review-submit"
     },
     {
       "id": "ambiguous-qualitative",
@@ -366,8 +409,9 @@
       "should_trigger": true,
       "task": "qual-coding",
       "fragment": "static/fragments/task/qual-coding.md",
-      "command": "qual-codebook-template",
-      "clarify": true
+      "command": "qual-code",
+      "clarify": true,
+      "skill": "humlit-review-submit"
     },
     {
       "id": "ambiguous-theory",
@@ -377,7 +421,8 @@
       "task": "theory-framework",
       "fragment": "static/fragments/task/theory-framework.md",
       "command": "theory-match",
-      "clarify": true
+      "clarify": true,
+      "skill": "humlit-review-submit"
     },
     {
       "id": "ambiguous-search-and-cite",
@@ -387,7 +432,8 @@
       "task": "search",
       "fragment": "static/fragments/task/search.md",
       "command": "search",
-      "clarify": false
+      "clarify": false,
+      "skill": "humlit-discover"
     }
   ]
 }

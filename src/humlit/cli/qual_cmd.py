@@ -51,8 +51,16 @@ def cmd_qual_codebook_template(args):
 
 
 def cmd_qual_code(args):
-    """按编码簿标注文本 + 频次/共现统计。"""
+    """按编码簿标注文本 + 频次/共现统计（也支持 --init-template）。"""
+    if getattr(args, "init_template", False):
+        cmd_qual_codebook_template(args)
+        return
+
     from humlit.core.qual_coding import validate_codebook, load_codebook, code_text
+
+    if not getattr(args, "codebook", None):
+        _output({"status": "error", "code": "CODEBOOK_REQUIRED", "message": "请提供 --codebook 编码簿 JSON，或使用 --init-template 生成模板"})
+        return
 
     cbpath = Path(args.codebook)
     if not cbpath.exists():
@@ -94,16 +102,19 @@ def cmd_qual_code(args):
         _output(out)
 
 
-def add_parser(sub):
-    # qual-codebook-template
-    p_tpl = sub.add_parser("qual-codebook-template", help="生成质性编码簿模板")
-    p_tpl.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
-    p_tpl.set_defaults(func=cmd_qual_codebook_template)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # qual-codebook-template（兼容别名）
+    if include_deprecated:
+        p_tpl = sub.add_parser("qual-codebook-template", help="生成质性编码簿模板（兼容别名，推荐 qual-code --init-template）")
+        p_tpl.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
+        p_tpl.set_defaults(func=cmd_qual_codebook_template)
 
     # qual-code
-    p_code = sub.add_parser("qual-code", help="按编码簿标注文本 + 频次/共现统计")
+    p_code = sub.add_parser("qual-code", help="按编码簿标注文本 + 频次/共现统计（也支持 --init-template）")
     p_code.add_argument("filepath", nargs="?", help="访谈/田野文本（.docx/.md/.txt）")
-    p_code.add_argument("--codebook", required=True, help="编码簿 JSON 文件")
+    p_code.add_argument("--init-template", action="store_true", help="输出质性编码簿模板")
+    p_code.add_argument("--output", default=None, help="配合 --init-template 指定模板输出路径")
+    p_code.add_argument("--codebook", required=False, default=None, help="编码簿 JSON 文件")
     p_code.add_argument("--stdin", action="store_true", help="从标准输入读文本")
     p_code.add_argument("--raw", action="store_true", help="输出纯文本而非 JSON")
     p_code.set_defaults(func=cmd_qual_code)

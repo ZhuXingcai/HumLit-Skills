@@ -150,7 +150,7 @@ def _research_library(workdir: Path) -> Dict[str, Any]:
         "数字人文",
         *project_args,
     )
-    projects = _run_cli(workdir, "projects")
+    projects = _run_cli(workdir, "library", "--list-projects")
 
     if imported.get("count") != 2 or library.get("count") != 2:
         raise SmokeFailure("import -> library did not preserve both records")
@@ -226,7 +226,7 @@ def _document_io(workdir: Path) -> Dict[str, Any]:
     writer.add_metadata({"/Title": "Smoke Metadata", "/Author": "HumLit Skills"})
     with pdf_path.open("wb") as handle:
         writer.write(handle)
-    pdf_meta = _run_cli(workdir, "pdf-meta", str(pdf_path))
+    pdf_meta = _run_cli(workdir, "read-paper", str(pdf_path), "--meta")
 
     if not docx_path.exists() or created.get("status") != "success":
         raise SmokeFailure("write-docx did not create an artifact")
@@ -255,7 +255,7 @@ def _format_and_review(workdir: Path) -> Dict[str, Any]:
     rubric = workdir / "review-rubric.json"
     formatted = workdir / "formatted.docx"
 
-    _run_cli(workdir, "format-profile", "--template", "--output", str(profile))
+    _run_cli(workdir, "format-check", "--init-profile", "--output", str(profile))
     checked = _run_cli(
         workdir,
         "format-check",
@@ -272,7 +272,7 @@ def _format_and_review(workdir: Path) -> Dict[str, Any]:
         "--output",
         str(formatted),
     )
-    _run_cli(workdir, "review-rubric", "--template", "--output", str(rubric))
+    _run_cli(workdir, "review-signals", "--init-rubric", "--output", str(rubric))
     signals = _run_cli(
         workdir,
         "review-signals",
@@ -336,7 +336,8 @@ def _humanities_tools(workdir: Path) -> Dict[str, Any]:
     source_template_path = workdir / "source-template.json"
     _run_cli(
         workdir,
-        "cite-source-template",
+        "cite-source",
+        "--init-template",
         "--type",
         "ancient",
         "--output",
@@ -348,8 +349,8 @@ def _humanities_tools(workdir: Path) -> Dict[str, Any]:
     journal_profile_path = workdir / "journal-profile.json"
     _run_cli(
         workdir,
-        "journal-profile",
-        "--template",
+        "journal-check",
+        "--init-profile",
         "--output",
         str(journal_profile_path),
     )
@@ -358,7 +359,8 @@ def _humanities_tools(workdir: Path) -> Dict[str, Any]:
     codebook_template_path = workdir / "codebook-template.json"
     _run_cli(
         workdir,
-        "qual-codebook-template",
+        "qual-code",
+        "--init-template",
         "--output",
         str(codebook_template_path),
     )
@@ -370,7 +372,7 @@ def _humanities_tools(workdir: Path) -> Dict[str, Any]:
         "--codebook",
         str(codebook),
     )
-    catalog = _run_cli(workdir, "theory-catalog", "--query", "社会资本")
+    catalog = _run_cli(workdir, "theory-match", "--list", "--query", "社会资本")
     theory = _run_cli(
         workdir,
         "theory-match",
@@ -516,6 +518,17 @@ def _citation_audit_and_survey_qc(workdir: Path) -> Dict[str, Any]:
     return {"gaps": audit["conservation"]["gaps"], "alpha": qc["reliability"]["cronbach_alpha"]}
 
 
+def _deprecated_aliases(workdir: Path) -> Dict[str, Any]:
+    projs = _run_cli(workdir, "projects")
+    alias_meta = (projs.get("_harness") or {}).get("deprecated_alias") or {}
+    if alias_meta.get("alias") != "projects":
+        raise SmokeFailure("deprecated alias did not record _harness.deprecated_alias")
+    cat = _run_cli(workdir, "theory-catalog", "--query", "社会资本")
+    if cat.get("count", 0) < 1:
+        raise SmokeFailure("deprecated alias theory-catalog failed")
+    return {"checked_aliases": ["projects", "theory-catalog"]}
+
+
 OFFLINE_CHECKS = {
     "research_library": _research_library,
     "document_io": _document_io,
@@ -525,6 +538,7 @@ OFFLINE_CHECKS = {
     "zotero_and_ledger": _zotero_and_ledger,
     "ooxml_comments_and_blind_pack": _ooxml_comments_and_blind_pack,
     "citation_audit_and_survey_qc": _citation_audit_and_survey_qc,
+    "deprecated_aliases": _deprecated_aliases,
 }
 
 

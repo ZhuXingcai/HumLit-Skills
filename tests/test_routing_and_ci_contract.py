@@ -1,10 +1,7 @@
-import hashlib
 import importlib
 import json
 import sys
 from pathlib import Path
-
-import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,12 +12,19 @@ for _p in (str(SCRIPTS), str(SRC)):
         sys.path.insert(0, _p)
 
 import verify_release  # noqa: E402
+from evaluate_routing import compute_skills_sha256  # noqa: E402
 from humlit.cli._common import __version__  # noqa: E402
 from humlit.core._integrity import normalized_text_sha256  # noqa: E402
 
 
 def test_release_identity_contract_is_humlit():
     assert verify_release.verify_identity() == "humlit-skills"
+
+
+def test_pep440_to_semver_mapping():
+    assert verify_release.pep440_to_semver("2.0.0rc1") == "2.0.0-rc.1"
+    assert verify_release.pep440_to_semver("2.0.0b1") == "2.0.0-b.1"
+    assert verify_release.pep440_to_semver("2.0.0") == "2.0.0"
 
 
 def test_independent_routing_gate_accepts_verified_summary():
@@ -38,7 +42,7 @@ def test_routing_evaluator_bundle_has_traceable_input_hashes(tmp_path):
     bundle_path = tmp_path / "routing-evaluation-request.json"
 
     result = evaluator.build_evaluation_request(
-        skill_path=ROOT / "SKILL.md",
+        skills_dir=ROOT / "skills",
         cases_path=ROOT / "evals" / "skill-routing-cases.json",
         rubric_path=ROOT / "evals" / "README.md",
         output_path=bundle_path,
@@ -46,16 +50,17 @@ def test_routing_evaluator_bundle_has_traceable_input_hashes(tmp_path):
 
     bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
     assert result["status"] == "success"
-    assert bundle["schema_version"] == 1
+    assert bundle["schema_version"] == 2
     assert bundle["evaluation_type"] == "independent_semantic_routing"
-    assert bundle["inputs"]["skill_sha256"] == normalized_text_sha256(ROOT / "SKILL.md")
+    assert bundle["inputs"]["skills_sha256"] == compute_skills_sha256(ROOT / "skills")
+    assert len(bundle["inputs"]["skill_hashes"]) == 4
     assert bundle["inputs"]["cases_sha256"] == normalized_text_sha256(
         ROOT / "evals" / "skill-routing-cases.json"
     )
     assert bundle["inputs"]["rubric_sha256"] == normalized_text_sha256(
         ROOT / "evals" / "README.md"
     )
-    assert bundle["payload"]["skill_markdown"].startswith("---")
+    assert "<!-- SKILL: humlit-discover -->" in bundle["payload"]["skill_markdown"]
     assert json.loads(bundle["payload"]["cases_json"])["cases"]
     assert "Independent LLM Semantic Review" in bundle["payload"]["rubric_markdown"]
     assert bundle["instructions"]["independent_evaluator_required"] is True
@@ -69,7 +74,7 @@ def test_routing_evaluator_handles_crlf_roundtrip(tmp_path):
     rubric_crlf = tmp_path / "README.md"
     skill_crlf.write_bytes(b"---\r\nname: test\r\n---\r\n# Demo\r\n")
     cases_crlf.write_bytes(
-        b'{\r\n  "cases": [{"id": "c1", "should_trigger": true, "fragment": "f.md", "command": "search"}]\r\n}\r\n'
+        b'{\r\n  "cases": [{"id": "c1", "should_trigger": true, "skill": "test", "fragment": "f.md", "command": "search"}]\r\n}\r\n'
     )
     rubric_crlf.write_bytes(b"# Rubric\r\nline 2\r\n")
     req_path = tmp_path / "request.json"
@@ -82,7 +87,7 @@ def test_routing_evaluator_handles_crlf_roundtrip(tmp_path):
         output_path=req_path,
     )
     res_path.write_text(
-        json.dumps({"id": "c1", "trigger": True, "fragment": "f.md", "command": "search", "clarify": False, "reason": "ok"}) + "\n",
+        json.dumps({"id": "c1", "trigger": True, "skill": "test", "fragment": "f.md", "command": "search", "clarify": False, "reason": "ok"}) + "\n",
         encoding="utf-8",
     )
     summary = evaluator.validate_external_results(
@@ -94,13 +99,12 @@ def test_routing_evaluator_handles_crlf_roundtrip(tmp_path):
         output_path=out_path,
     )
     assert summary["trigger_accuracy"] == 1.0
+    assert summary["skill_accuracy"] == 1.0
     assert "\\" not in summary["artifact"]
 
 
 def test_ci_matrix_covers_supported_operating_systems_and_core_checks():
-    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
-        encoding="utf-8"
-    )
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
     for runner in ("ubuntu-latest", "macos-latest", "windows-latest"):
         assert runner in workflow
@@ -112,3 +116,5 @@ def test_ci_matrix_covers_supported_operating_systems_and_core_checks():
     assert "python scripts/verify_release.py --version" in workflow
     assert "--require-independent-routing-eval" in workflow
     assert "python scripts/smoke_test.py --mode offline" in workflow
+    assert "skill-compliance:" in workflow
+    assert "skills_ref" in workflow

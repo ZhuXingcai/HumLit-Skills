@@ -308,7 +308,11 @@ def read_paper_payload(
 
 
 def cmd_read_paper(args):
-    """读取用户论文文件（.docx / .txt / .md / .tex / .pdf），支持锚点、目录、章节切片与原生批注线程"""
+    """读取用户论文文件（.docx / .txt / .md / .tex / .pdf），支持锚点、目录、章节切片、原生批注与 PDF 元数据/质量诊断"""
+    if getattr(args, "meta", False) or getattr(args, "quality", False):
+        cmd_pdf_meta(args)
+        return
+
     if getattr(args, "comments_json", False):
         fp = Path(args.filepath)
         if fp.suffix.lower() != ".docx":
@@ -593,24 +597,27 @@ def cmd_patch_docx(args):
     _output(result)
 
 
-def add_parser(sub):
+def add_parser(sub, *, include_deprecated: bool = True):
     # read-paper
-    p_paper = sub.add_parser("read-paper", help="读取论文文件（.docx/.txt/.md/.tex/.pdf），支持锚点、目录与章节切片")
+    p_paper = sub.add_parser("read-paper", help="读取论文文件（.docx/.txt/.md/.tex/.pdf），支持锚点、目录、章节切片与 PDF 元数据/质量诊断")
     p_paper.add_argument("filepath", help="论文文件路径")
     p_paper.add_argument("--numbered", action="store_true", help="输出带 [P1] / [T1R1] 段落锚点编号的文本")
     p_paper.add_argument("--toc", action="store_true", help="提取文档章节目录、页码与字数概览")
     p_paper.add_argument("--section", help="按章节标题关键词或 S序号精准切片读取（逗号分隔）")
     p_paper.add_argument("--max-chars", type=int, help="返回文本最大字符数上限")
     p_paper.add_argument("--comments-json", action="store_true", help="提取 .docx 原生批注线程、回复与正文锚点（JSON）")
+    p_paper.add_argument("--meta", action="store_true", help="提取 PDF 元数据与 DOI（仅 .pdf；若检出 DOI 会可选联网查 Crossref）")
+    p_paper.add_argument("--quality", action="store_true", help="诊断 PDF 文本层比例、乱码率与 OCR 需求（仅 .pdf）")
     p_paper.add_argument("--output", help="输出到文件（默认直接打印）")
     p_paper.add_argument("--raw", action="store_true", help="输出纯文本而非 JSON")
     p_paper.set_defaults(func=cmd_read_paper)
 
-    # pdf-meta
-    p_pdf = sub.add_parser("pdf-meta", help="从 PDF 提取元数据（标题、DOI 等）")
-    p_pdf.add_argument("filepath", help="PDF 文件路径")
-    p_pdf.add_argument("--quality", action="store_true", help="诊断 PDF 文本层比例、乱码率与 OCR 需求")
-    p_pdf.set_defaults(func=cmd_pdf_meta)
+    # pdf-meta（兼容别名）
+    if include_deprecated:
+        p_pdf = sub.add_parser("pdf-meta", help="从 PDF 提取元数据（兼容别名，推荐 read-paper --meta/--quality）")
+        p_pdf.add_argument("filepath", help="PDF 文件路径")
+        p_pdf.add_argument("--quality", action="store_true", help="诊断 PDF 文本层比例、乱码率与 OCR 需求")
+        p_pdf.set_defaults(func=cmd_pdf_meta)
 
     # write-docx
     p_wdocx = sub.add_parser("write-docx", help="Markdown → 学术格式 Word 文档")

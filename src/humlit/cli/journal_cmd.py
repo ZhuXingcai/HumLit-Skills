@@ -73,7 +73,20 @@ def _read_text_and_model(filepath: str):
 
 
 def cmd_journal_check(args):
-    """对照期刊 profile 检查篇幅/摘要/关键词/参考文献 + 匿名泄露扫描。"""
+    """对照期刊 profile 检查篇幅/摘要/关键词/参考文献 + 匿名泄露扫描，或初始化/校验 profile。"""
+    if getattr(args, "init_profile", False) or getattr(args, "validate_profile", None):
+        from argparse import Namespace
+        cmd_journal_profile(Namespace(
+            template=bool(getattr(args, "init_profile", False)),
+            validate=getattr(args, "validate_profile", None),
+            output=getattr(args, "output", None),
+        ))
+        return
+
+    if not getattr(args, "filepath", None):
+        _output({"status": "error", "code": "FILE_REQUIRED", "message": "请提供稿件文件路径，或使用 --init-profile / --validate-profile"})
+        return
+
     from humlit.core import journal_fit as JF
 
     if args.profile:
@@ -155,17 +168,21 @@ def cmd_journal_check(args):
         _output(out)
 
 
-def add_parser(sub):
-    # journal-profile
-    p_prof = sub.add_parser("journal-profile", help="生成期刊投稿要求模板 / 校验 profile")
-    p_prof.add_argument("--template", action="store_true", help="输出 profile 模板（默认动作）")
-    p_prof.add_argument("--validate", help="校验指定 profile JSON 文件")
-    p_prof.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
-    p_prof.set_defaults(func=cmd_journal_profile)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # journal-profile（兼容别名）
+    if include_deprecated:
+        p_prof = sub.add_parser("journal-profile", help="生成期刊投稿要求模板 / 校验 profile（兼容别名，推荐 journal-check --init-profile/--validate-profile）")
+        p_prof.add_argument("--template", action="store_true", help="输出 profile 模板（默认动作）")
+        p_prof.add_argument("--validate", help="校验指定 profile JSON 文件")
+        p_prof.add_argument("--output", help="模板输出路径（默认打印到 stdout）")
+        p_prof.set_defaults(func=cmd_journal_profile)
 
     # journal-check
-    p_chk = sub.add_parser("journal-check", help="投稿前适配自查（篇幅/摘要/关键词 + 匿名泄露）")
-    p_chk.add_argument("filepath", help="稿件文件（.docx/.md/.txt）")
+    p_chk = sub.add_parser("journal-check", help="投稿前适配与匿名泄露自查（也支持 --init-profile / --validate-profile）")
+    p_chk.add_argument("filepath", nargs="?", help="稿件文件（.docx/.md/.txt）")
+    p_chk.add_argument("--init-profile", action="store_true", help="输出期刊投稿要求 profile 模板")
+    p_chk.add_argument("--validate-profile", help="校验指定期刊 profile JSON 文件")
+    p_chk.add_argument("--output", help="配合 --init-profile 指定模板输出路径")
     p_chk.add_argument("--profile", help="期刊投稿要求 profile JSON（缺省用内置默认）")
     p_chk.add_argument("--journal-name", help="可选：目标国际期刊名称，用于离线核查 SSCI/AHCI/SCI/CCF 与中科院预警状态")
     p_chk.add_argument("--check-ssot", action="store_true", help="对照课题 ssot.json 检查废弃口径命中")

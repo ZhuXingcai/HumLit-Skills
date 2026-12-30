@@ -14,7 +14,7 @@
 
 ## 决策流程
 
-1. **建编码簿** → `qual-codebook-template --output cb.json`，研究者/Agent 把每个编码配上 keywords（字面词）与/或 patterns（正则）；可迭代增补。
+1. **建编码簿** → `qual-code --init-template --output cb.json`，研究者/Agent 把每个编码配上 keywords（字面词）与/或 patterns（正则）；可迭代增补。
 2. **标注** → `qual-code interview01.md --codebook cb.json`（或 `--stdin`），得每个编码的命中片段+段落定位+频次、编码共现矩阵、未编码段统计。
 3. **据命中做解释** → Agent/研究者据命中片段做**开放式编码补充**（脚本未覆盖的新主题）、主题归纳、共现解读、饱和度判断；脚本的确定性命中仅是可审计的底稿。
 
@@ -22,8 +22,7 @@
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `qual-codebook-template` | 编码簿模板 | `--output` |
-| `qual-code "file"` | 关键词命中标注 + 频次/共现 | `--codebook <file>`（必需） `--stdin` `--raw` |
+| `qual-code [file]` | 关键词命中标注 + 频次/共现，或 `--init-template` 产出模板 | `--init-template` `--output` `--codebook <file>` `--stdin` `--raw` |
 
 ## 编码簿格式
 

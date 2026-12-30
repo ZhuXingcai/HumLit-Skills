@@ -14,7 +14,7 @@
 
 ## 决策流程
 
-1. **取字段模板** → `cite-source-template --type ancient`（或 archive/gazetteer/epigraph/periodical/genealogy/oral）拿该类字段骨架。
+1. **取字段模板** → `cite-source --init-template --type ancient`（或 archive/gazetteer/epigraph/periodical/genealogy/oral）拿该类字段骨架。
 2. **填条目** → Agent 据用户提供的原书/档案信息填成条目 JSON（单条或数组），史料常残缺、缺字段可留空。
 3. **出引用** → `cite-source entries.json`（或 `--stdin`），默认同时出脚注体 + GB/T 7714；`--style footnote/gbt7714` 只出一种。
 
@@ -22,8 +22,7 @@
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `cite-source-template --type <类型>` | 史料字段模板 | `--output` |
-| `cite-source "entries.json"` | 史料→脚注体+GB/T7714 | `--stdin` `--style footnote/gbt7714/both` `--start-index N` `--raw` |
+| `cite-source [entries.json]` | 史料→脚注体+GB/T7714，或按 `--init-template --type` 取模板 | `--init-template` `--type <类型>` `--output` `--stdin` `--style footnote/gbt7714/both` `--start-index N` `--raw` |
 
 ## 7 类与体例
 

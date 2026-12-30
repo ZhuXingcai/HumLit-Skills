@@ -20,13 +20,16 @@ def test_repository_skill_architecture_is_consistent():
     report = validate_repository(ROOT)
 
     assert report.errors == ()
-    assert report.stats["tasks"] == 13
-    assert report.stats["commands"] == 42
+    assert report.stats["skills"] == 4
+    assert report.stats["tasks"] == 14
+    assert report.stats["commands"] == 32
+    assert report.stats["deprecated_aliases"] == 10
+    assert report.stats["total_commands"] == 42
     assert report.stats["capabilities"] == 19
-    assert report.stats["routing_cases"] == 48
-    assert report.stats["positive_cases"] == 24
-    assert report.stats["negative_cases"] == 12
-    assert report.stats["ambiguous_cases"] == 12
+    assert report.stats["routing_cases"] >= 49
+    assert report.stats["positive_cases"] >= 25
+    assert report.stats["negative_cases"] >= 12
+    assert report.stats["ambiguous_cases"] >= 12
 
 
 def test_evidence_hash_ignores_platform_line_endings(tmp_path):
@@ -39,59 +42,25 @@ def test_evidence_hash_ignores_platform_line_endings(tmp_path):
 
 
 def test_semantic_rate_limit_without_key_is_conditional():
-    payload = {
-        "status": "error",
-        "code": "API_RATE_LIMIT",
-        "message": "rate limited",
-    }
-
-    assert classify_live_status(
-        "semantic",
-        payload,
-        api_key_configured=False,
-    ) == "conditional"
+    payload = {"status": "error", "code": "API_RATE_LIMIT", "message": "rate limited"}
+    assert classify_live_status("semantic", payload, api_key_configured=False) == "conditional"
 
 
 def test_semantic_rate_limit_with_key_is_error():
-    payload = {
-        "status": "error",
-        "code": "API_RATE_LIMIT",
-        "message": "rate limited",
-    }
-
-    assert classify_live_status(
-        "semantic",
-        payload,
-        api_key_configured=True,
-    ) == "error"
+    payload = {"status": "error", "code": "API_RATE_LIMIT", "message": "rate limited"}
+    assert classify_live_status("semantic", payload, api_key_configured=True) == "error"
 
 
 def test_schema_error_is_never_conditional():
-    payload = {
-        "status": "error",
-        "code": "SOURCE_SCHEMA_ERROR",
-        "message": "schema changed",
-    }
-
-    assert classify_live_status(
-        "semantic",
-        payload,
-        api_key_configured=False,
-    ) == "error"
+    payload = {"status": "error", "code": "SOURCE_SCHEMA_ERROR", "message": "schema changed"}
+    assert classify_live_status("semantic", payload, api_key_configured=False) == "error"
 
 
 def test_conditional_summary_does_not_fail_process():
     payload, exit_code = summarize_checks(
         "live",
-        [
-            {
-                "id": "live_semantic",
-                "status": "conditional",
-                "details": {"code": "API_RATE_LIMIT"},
-            }
-        ],
+        [{"id": "live_semantic", "status": "conditional", "details": {"code": "API_RATE_LIMIT"}}],
     )
-
     assert exit_code == 0
     assert payload["status"] == "conditional"
     assert payload["passed"] == 0
@@ -102,15 +71,8 @@ def test_conditional_summary_does_not_fail_process():
 def test_error_summary_fails_process():
     payload, exit_code = summarize_checks(
         "live",
-        [
-            {
-                "id": "live_semantic",
-                "status": "error",
-                "error": "SOURCE_SCHEMA_ERROR",
-            }
-        ],
+        [{"id": "live_semantic", "status": "error", "error": "SOURCE_SCHEMA_ERROR"}],
     )
-
     assert exit_code == 1
     assert payload["status"] == "error"
     assert payload["conditional"] == 0

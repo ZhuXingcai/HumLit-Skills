@@ -14,7 +14,7 @@
 
 ## 决策流程
 
-1. **拿到格式要求** → 用户给学校/期刊格式文档（文字/截图/.docx）。Agent 跑 `format-profile --template --output profile.json` 拿骨架，按要求填值，再 `format-profile --validate profile.json` 校验。
+1. **拿到格式要求** → 用户给学校/期刊格式文档（文字/截图/.docx）。Agent 跑 `format-check --init-profile --output profile.json` 拿骨架，按要求填值，再 `format-check --validate-profile profile.json` 校验。
 2. **检测** → `format-check thesis.docx --profile profile.json`，读 issues 清单向用户报告。
 3. **套用** → `format-apply thesis.docx --profile profile.json`（.docx 原地重排 / .md 生成），产出 `原名_formatted.docx`。
 
@@ -22,8 +22,7 @@
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `format-profile` | profile 模板/校验 | `--template` `--validate p.json` `--output` |
-| `format-check "file"` | 格式、渲染 PDF 孤页/目录与 SSOT 黑名单检测 | `--profile` `--render-pdf` `--check-ssot` `--project` |
+| `format-check [file]` | 格式、渲染 PDF、SSOT 检测，或初始化/校验 profile | `--init-profile` `--validate-profile` `--output` `--profile` `--render-pdf` `--check-ssot` `--project` |
 | `format-apply "file"` | 套用格式或执行非破坏盲审元数据脱敏产出 .docx | `--profile` `--strip-metadata` `--output` |
 
 ## profile 字段（Agent 据用户要求填）

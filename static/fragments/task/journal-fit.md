@@ -14,7 +14,7 @@ C刊/核心期刊投稿硬性要求、篇幅、摘要、关键词和匿名泄露
 
 ## 决策流程
 
-1. **建期刊要求** → `journal-profile --template`（或 `--output p.json`）拿模板，Agent 据目标期刊《投稿须知》填 length/abstract/keywords/references/anonymous；缺省也可直接用内置默认。
+1. **建期刊要求** → `journal-check --init-profile`（或 `--output p.json`）拿模板，Agent 据目标期刊《投稿须知》填 length/abstract/keywords/references/anonymous，并用 `journal-check --validate-profile p.json` 校验；缺省也可直接用内置默认。
 2. **自查** → `journal-check draft.docx --profile p.json`（不带 `--profile` 用内置默认；可加 `--journal-name "<目标期刊名>"` 叠加离线 WoS/CCF 收录与中科院预警状态），得篇幅/摘要/关键词/参考文献达标信号 + 匿名泄露清单 + `venue_index_signals`。
 3. **据信号修改** → Agent 据 issues 给增删字数/补英文摘要/调关键词建议；据 anonymity.leaks 指出基金号/致谢具名/作者简介/自我指认机构，**提示用户确认后**再匿名化（脚本不自动删）。
 
@@ -22,8 +22,7 @@ C刊/核心期刊投稿硬性要求、篇幅、摘要、关键词和匿名泄露
 
 | 命令 | 用途 | 关键参数 |
 |------|------|----------|
-| `journal-profile` | 投稿要求模板 / 校验 | `--template` `--validate <file>` `--output` |
-| `journal-check "file"` | 篇幅/摘要/关键词 + 匿名泄露（含 .docx OOXML）+ SSOT/预警 | `--profile <file>` `--journal-name <名>` `--check-ssot` `--project` `--raw` |
+| `journal-check [file]` | 篇幅/摘要/关键词 + 匿名泄露 + SSOT/预警，或初始化/校验 profile | `--init-profile` `--validate-profile` `--output` `--profile <file>` `--journal-name <名>` `--check-ssot` `--project` `--raw` |
 
 ## 检查维度
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "HumLit Review & Submit"
+  short_description: "有边界模拟盲审、C刊投稿适配与匿名防泄、审稿返修回复函脚手架、质性编码与理论框架候选"
+  default_prompt: "使用 humlit-review-submit 对论文做 C 刊匿名防泄自查、模拟盲审信号分析或拆解审稿返修意见。"

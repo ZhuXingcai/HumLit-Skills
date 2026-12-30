@@ -57,7 +57,11 @@ def cmd_theory_catalog(args):
 
 
 def cmd_theory_match(args):
-    """据关键词匹配候选理论。"""
+    """据关键词匹配候选理论（也支持 --list 浏览/检索理论库）。"""
+    if getattr(args, "list", False) or (getattr(args, "query", None) and not getattr(args, "keywords", None)):
+        cmd_theory_catalog(args)
+        return
+
     from humlit.core import theory_catalog as TC
     if not args.keywords or not args.keywords.strip():
         _output({"status": "error", "code": "NO_KEYWORDS", "message": "需用 --keywords 提供关键词（逗号分隔）"})
@@ -78,18 +82,21 @@ def cmd_theory_match(args):
         _output({"status": "success", "keywords": keywords, "count": len(matches), "matches": matches})
 
 
-def add_parser(sub):
-    # theory-catalog
-    p_cat = sub.add_parser("theory-catalog", help="浏览/检索人文社科理论库")
-    p_cat.add_argument("--discipline", help="按学科过滤（社会学/政治学/传播学等）")
-    p_cat.add_argument("--query", help="按关键词过滤理论名/简介/概念")
-    p_cat.add_argument("--library", help="叠加自定义理论库 JSON")
-    p_cat.add_argument("--raw", action="store_true", help="输出纯文本而非 JSON")
-    p_cat.set_defaults(func=cmd_theory_catalog)
+def add_parser(sub, *, include_deprecated: bool = True):
+    # theory-catalog（兼容别名）
+    if include_deprecated:
+        p_cat = sub.add_parser("theory-catalog", help="浏览/检索人文社科理论库（兼容别名，推荐 theory-match --list）")
+        p_cat.add_argument("--discipline", help="按学科过滤（社会学/政治学/传播学等）")
+        p_cat.add_argument("--query", help="按关键词过滤理论名/简介/概念")
+        p_cat.add_argument("--library", help="叠加自定义理论库 JSON")
+        p_cat.add_argument("--raw", action="store_true", help="输出纯文本而非 JSON")
+        p_cat.set_defaults(func=cmd_theory_catalog)
 
     # theory-match
-    p_match = sub.add_parser("theory-match", help="据研究关键词匹配候选理论框架")
-    p_match.add_argument("--keywords", required=True, help="研究关键词，逗号分隔，如 '信任,社会资本,弱关系'")
+    p_match = sub.add_parser("theory-match", help="据研究关键词匹配候选理论框架（也支持 --list 浏览理论库）")
+    p_match.add_argument("--list", action="store_true", help="浏览/检索人文社科理论库")
+    p_match.add_argument("--query", default=None, help="配合 --list 按关键词过滤理论名/简介/概念")
+    p_match.add_argument("--keywords", required=False, default=None, help="研究关键词，逗号分隔，如 '信任,社会资本,弱关系'")
     p_match.add_argument("--top", type=int, default=8, help="返回候选数（默认 8）")
     p_match.add_argument("--discipline", help="限定学科")
     p_match.add_argument("--library", help="叠加自定义理论库 JSON")

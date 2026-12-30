@@ -1,0 +1,41 @@
+{
+  "version": "2.0.0rc1",
+  "observed_at": "2026-12-29",
+  "offline": {
+    "status": "success",
+    "checks_passed": 9,
+    "checks_failed": 0,
+    "chains": [
+      "research_library",
+      "document_io",
+      "format_and_review",
+      "humanities_tools",
+      "workflow_routing",
+      "zotero_and_ledger",
+      "ooxml_comments_and_blind_pack",
+      "citation_audit_and_survey_qc",
+      "deprecated_aliases"
+    ],
+    "runtime_only_environment": {
+      "locked_dependencies": true,
+      "pip_check": "success",
+      "pypdf_installed": true
+    }
+  },
+  "live": {
+    "note": "Milestone M3 (2.0.0rc1) verified offline deterministically across 9 end-to-end chains (8 public + deprecated-alias compatibility); live canary runs separately via live-canary.yml"
+  },
+  "test_suite": {
+    "passed": 441,
+    "failed": 0,
+    "opt_in_skipped": 9
+  },
+  "release_verifier": {
+    "skills": 4,
+    "public_commands": 32,
+    "deprecated_aliases": 10,
+    "commands": 42,
+    "capabilities": 19,
+    "routing_cases": 49
+  }
+}

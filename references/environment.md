@@ -6,7 +6,7 @@
 
 1. **禁止 Read/cat 直接读取 .docx**——docx 是 ZIP 压缩的 XML，直接读取必定乱码。必须用 `read-paper`：
    ```bash
-   python scripts/literature.py read-paper "论文.docx" --output paper_text.txt
+   humlit read-paper "论文.docx" --output paper_text.txt
    ```
 2. `.txt` 文件脚本自动尝试 UTF-8 → UTF-8-BOM → GBK → GB2312 → GB18030。
 
@@ -17,7 +17,7 @@
    ```bash
    echo 文化折扣 > keywords.txt
    echo 跨文化传播 >> keywords.txt
-   python scripts/literature.py batch-search --query-file keywords.txt --core 北大核心,CSSCI
+   humlit batch-search --query-file keywords.txt --core 北大核心,CSSCI
    ```
 
 ## 文件写入
@@ -27,7 +27,7 @@
 ## 超时设置
 
 6. `batch-search`：`block_until_ms` = 关键词数 × 60000，最少 120000
-7. `batch-download`：`block_until_ms` = 篇数 × 45000（含冷却），最少 120000
+7. 批量 `download`：`block_until_ms` = 篇数 × 45000（含冷却），最少 120000
 8. `read-detail --fulltext`：`block_until_ms` = top_n × 40000，最少 120000
 9. 超时转后台时，**必须轮询终端文件直到出现 exit_code**
 
@@ -39,7 +39,7 @@
 ## 知网访问
 
 - 需要校园网、机构 VPN，或学校支持的 CARSI/校外统一认证
-- 校外访问可先运行 `python scripts/literature.py auth-cnki` 预热会话；默认入口是 `https://fsso.cnki.net/`，也可用 `--auth-url` 传学校图书馆、VPN 或 CARSI 入口
+- 校外访问可先运行 `humlit auth-cnki` 预热会话；默认入口是 `https://fsso.cnki.net/`，也可用 `--auth-url` 传学校图书馆、VPN 或 CARSI 入口
 - `--institution` 是可选项。只有用户明确提供学校/机构名时，脚本才尝试自动选择；不传时用户在浏览器中手动选择。Agent 不得从用户论文、路径、历史对话或本地文档推断该参数
 - `auth-cnki` 默认不复用已有认证；首次使用或更换本机用户时，应省略 `--reuse-session`，在浏览器中手动选择机构并登录。只有用户明确传入 `--reuse-session` 才复用本机已有会话；`--force` 会忽略复用并重新认证
 - 登录、扫码、短信、滑块等必须由用户手动完成。Agent 在运行时应明确告知用户：浏览器会打开、请不要关闭窗口、脚本会等待并保存 cookies/profile；安全验证窗口保持可见
@@ -53,16 +53,16 @@
 
 ```bash
 # 通用 CNKI FSSO：用户在浏览器中手动选择学校
-python scripts/literature.py auth-cnki --wait-seconds 240 --keep-browser
+humlit auth-cnki --wait-seconds 240 --keep-browser
 
 # 已知学校/机构名称时尝试自动选择
-python scripts/literature.py auth-cnki --institution "示例大学" --wait-seconds 240
+humlit auth-cnki --institution "示例大学" --wait-seconds 240
 
 # 用户明确确认复用当前本机项目已有会话
-python scripts/literature.py auth-cnki --reuse-session --wait-seconds 120
+humlit auth-cnki --reuse-session --wait-seconds 120
 
 # 学校图书馆或 VPN 提供了自己的入口
-python scripts/literature.py auth-cnki --auth-url "https://library.example.edu/cnki" --direct-domain idp.example.edu
+humlit auth-cnki --auth-url "https://library.example.edu/cnki" --direct-domain idp.example.edu
 ```
 
 ## 浏览器
@@ -91,11 +91,11 @@ API 缓存统一使用 `cache_ttl_days`，写入采用临时文件 + `fsync` + �
 |------|---------------------------|-------------------|------------|
 | OpenAlex / S2 / arXiv / NSSD / DBLP | 条件可用（需网络/上游正常） | 条件可用（需允许网络） | 条件可用（需允许网络） |
 | 引用生成 / 导出 / cite / export | 安装依赖后可用 | 安装依赖后可用 | 有本地文件系统和 Python 时可用 |
-| read-paper / write-docx / patch-docx / pdf-meta | 安装锁定依赖后可用 | 安装锁定依赖后可用 | 取决于文件系统与依赖 |
+| read-paper / write-docx / patch-docx | 安装锁定依赖后可用 | 安装锁定依赖后可用 | 取决于文件系统与依赖 |
 | 知网搜索 (search --source cnki) | 需校园网/VPN/CARSI + 浏览器 | 同左，且可能需授权 | 不可用 |
 | 知网批量搜索 (batch-search) | 需校园网/VPN/CARSI + 浏览器 | 同左，且可能需授权 | 不可用 |
-| 知网下载 (batch-download) | 需合法访问权限 + 浏览器 | 同左，且可能需授权 | 不可用 |
-| 知网全文 (read-detail / detail) | 需合法访问权限 + 浏览器 | 同左，且可能需授权 | 不可用 |
+| 知网下载 (download --from-session) | 需合法访问权限 + 浏览器 | 同左，且可能需授权 | 不可用 |
+| 知网全文 (read-detail) | 需合法访问权限 + 浏览器 | 同左，且可能需授权 | 不可用 |
 
 Agent 判断依据：CNKI 读取 `capabilities.needs_escalation/cnki_feasible`；公开源的 live 可用性读取实际搜索返回的 `source_statuses`，不能用 `check.connector_available` 代替。
 
@@ -121,10 +121,8 @@ Agent 判断依据：CNKI 读取 `capabilities.needs_escalation/cnki_feasible`�
 
 skill 安装后不会自动更新。`check` 命令会对比本地版本与 GitHub 最新 Release（无 Release 时回退到最新 Tag）：
 
-- `update.update_available: true` → 提示用户在 skill 目录执行 `git pull`
+- `update.update_available: true` → 提示用户在安装目录手动升级
 - 用户决定是否更新，Agent 不自动执行 `git pull`
-
-非 git 安装（ZIP 下载等）的用户需重新下载最新版本。
 
 ## 故障排查
 

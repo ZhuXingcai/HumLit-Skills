@@ -735,11 +735,7 @@ def cmd_check(args):
             capabilities["needs_escalation"] = True
             capabilities["reason_code"] = "browser_or_driver_requires_host_permission"
             capabilities["agent_action"] = "rerun_same_command_with_escalated_permissions"
-            capabilities["retry_command"] = (
-                "py -3 -X utf8 scripts/literature.py check --fix"
-                if sys.platform == "win32"
-                else "python3 scripts/literature.py check --fix"
-            )
+            capabilities["retry_command"] = "humlit check --fix"
             capabilities["recommended_env"] = {
                 "SE_CACHE_PATH": ".humlit/selenium-cache",
                 "HUMLIT_SKIP_NETWORK_CHECK": "1",

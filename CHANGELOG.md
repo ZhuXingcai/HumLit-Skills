@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0rc1
+
+Milestone M3 (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/plans/m3-2.0.0rc1-spec.md`):
+
+- **Four Self-Contained Stage Sub-Skills & Zero Runtime Pollution**:
+  - Materialized `skills/humlit-{discover,library,manuscript,review-submit}/` from root `static/` + `references/` via `scripts/generate_skill_index.py` (with rewritten internal relative links, zero escaping `../` links, zero broken links, and `--check` full-tree drift/orphan detection).
+  - Removed root `SKILL.md` to prevent 1+4 duplicate skill discovery; untracked `.agents/skills/trellis-*` via `.gitignore`; split `rebuttal` into `static/fragments/task/rebuttal.md` (14 routes) and switched core instructions/retry commands to the installed `humlit` console script.
+- **CLI Surface Convergence (42 → 32 Public Commands + 10 Hidden Aliases until `v3.0`)**:
+  - Split `src/humlit/cli/registry.py` into `PUBLIC_COMMANDS` (32) and `DEPRECATED_ALIASES` (10), keeping `COMMANDS` (42) for full compatibility; updated `humlit.main` so `--help` renders only the 32 public commands while deprecated aliases execute normally and emit `_harness.deprecated_alias` without breaking single-JSON `stdout`.
+  - Converged `format-profile`, `review-rubric`, `journal-profile`, `cite-source-template`, `qual-codebook-template`, `theory-catalog`, `detail` (`read-detail --url`), `projects` (`library --list-projects`), `pdf-meta` (`read-paper --meta/--quality`), and `batch-download` (`download` + `_download_batch.py` split); updated `hints.py`, `ledger.py` (legacy `batch-download` checkpoint compatibility), and `capability-contract.json`.
+- **Six-Host Declarative Manifests & `register_skill.py` v2**:
+  - Added `.claude-plugin/{plugin,marketplace}.json`, `.cursor-plugin/plugin.json`, root `plugin.json` (Antigravity), `gemini-extension.json`, 4x `skills/humlit-*/agents/openai.yaml` (Codex), and `agentskills.io`-compliant flat string metadata.
+  - Upgraded `scripts/register_skill.py` with 9 client roots (`universal`, `antigravity`, `codex`, `claude`, `cursor`, `gemini`, `trae`, `trae-cn`, `openclaw`), Windows `\\?\` / `\\?\UNC\` Junction fix, `--scope`, `--mode copy`, `--skill`, `--status`, `--unregister`, and `--repair` (cleaning legacy `humlit-skills` links across `.trae-cn`).
+- **Multi-Subskill Gates, Independent Routing & CI Compliance**:
+  - Upgraded `verify_skill_architecture.py`, `verify_release.py` (PEP 440 ↔ SemVer lockstep across all sub-skills and plugin manifests), `evaluate_routing.py`, `smoke_test.py` (8 public chains + deprecated-alias compatibility chain), and added a `skill-compliance` CI job running pinned `skills-ref validate` on Python 3.11+.
+
 ## 2.0.0b1
 
 Milestone M2 (`docs/adr/0002-v2-multihost-thin-harness.md`, zero new top-level commands, stays at 42):

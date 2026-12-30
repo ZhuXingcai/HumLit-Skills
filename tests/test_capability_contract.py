@@ -10,7 +10,7 @@ for _p in (str(SCRIPTS), str(SRC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from humlit.cli.registry import COMMANDS  # noqa: E402
+from humlit.cli.registry import COMMANDS, DEPRECATED_ALIASES, PUBLIC_COMMANDS  # noqa: E402
 from humlit.core.workflows import WORKFLOW_TEMPLATES  # noqa: E402
 
 
@@ -36,6 +36,7 @@ def test_capability_contract_is_complete_and_actionable():
 
     assert len({item["id"] for item in capabilities}) == len(capabilities)
     covered_commands = set()
+    covered_aliases = set()
     for item in capabilities:
         assert item["maturity"] in ALLOWED_MATURITY, item["id"]
         assert item["when_to_use"], item["id"]
@@ -44,10 +45,15 @@ def test_capability_contract_is_complete_and_actionable():
         assert item["output_contract"], item["id"]
         assert item["failure_modes"], item["id"]
         assert item["smoke"], item["id"]
-        assert set(item["commands"]).issubset(COMMANDS), item["id"]
+        assert set(item["commands"]).issubset(PUBLIC_COMMANDS), item["id"]
+        aliases = item.get("deprecated_aliases", [])
+        assert set(aliases).issubset(DEPRECATED_ALIASES), item["id"]
         covered_commands.update(item["commands"])
+        covered_aliases.update(aliases)
 
-    assert covered_commands == set(COMMANDS)
+    assert covered_commands == set(PUBLIC_COMMANDS)
+    assert covered_aliases == set(DEPRECATED_ALIASES)
+    assert (covered_commands | covered_aliases) == set(COMMANDS)
 
 
 def test_experimental_and_agent_assisted_boundaries_are_explicit():
