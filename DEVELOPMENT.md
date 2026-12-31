@@ -54,8 +54,17 @@ tracked and form the handoff record.
 ## Baseline Verification
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest
+# Fast inner-loop tests (skip multi-process slow suites)
+.\.venv\Scripts\python.exe -m pytest -m "not slow" -q
+
+# Full release gates (v2.0.0+)
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts/generate_skill_index.py --check
 .\.venv\Scripts\python.exe scripts/verify_skill_architecture.py
+.\.venv\Scripts\python.exe scripts/verify_invariants.py --check
+.\.venv\Scripts\python.exe scripts/evaluate_adversarial.py validate-suite
+.\.venv\Scripts\python.exe scripts/evaluate_adversarial.py run-cli-baseline
+.\.venv\Scripts\python.exe scripts/verify_release.py --version 2.0.0 --require-independent-routing-eval
 .\.venv\Scripts\python.exe scripts/smoke_test.py --mode offline
 ```
 

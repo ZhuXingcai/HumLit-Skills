@@ -2,7 +2,7 @@
 
 ## 2.0.0
 
-Milestone M4 GA (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/plans/m4-2.0.0-spec.md`):
+Milestone M4 GA (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/archive/plans/m4-2.0.0-spec.md`):
 
 - **Layer 1 · Routing Expansion, Capability Contract v2 & Invariant Gates**:
   - Expanded `evals/skill-routing-cases.json` from 49 to 64 cases across all 32 public commands, negative controls, and ambiguous clarification boundaries; verified by independent read-only semantic routing evaluation (`evals/results/architecture-independent-summary.json`).
@@ -17,7 +17,7 @@ Milestone M4 GA (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/plans/m4-2
 
 ## 2.0.0rc1
 
-Milestone M3 (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/plans/m3-2.0.0rc1-spec.md`):
+Milestone M3 (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/archive/plans/m3-2.0.0rc1-spec.md`):
 
 - **Four Self-Contained Stage Sub-Skills & Zero Runtime Pollution**:
   - Materialized `skills/humlit-{discover,library,manuscript,review-submit}/` from root `static/` + `references/` via `scripts/generate_skill_index.py` (with rewritten internal relative links, zero escaping `../` links, zero broken links, and `--check` full-tree drift/orphan detection).
