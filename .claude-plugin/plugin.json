@@ -1,6 +1,6 @@
 {
   "name": "humlit",
-  "version": "2.0.0-rc.1",
+  "version": "2.0.0",
   "description": "Auditable humanities and social-science academic research sub-skills (discover, library, manuscript, review-submit) backed by the humlit CLI.",
   "author": {
     "name": "ZhuXingcai"

@@ -2,30 +2,30 @@
   "schema_version": 2,
   "evaluation_type": "independent_semantic_routing",
   "independent_evaluator": true,
-  "evaluated_at": "2026-12-29T14:51:04.858207+00:00",
+  "evaluated_at": "2026-12-31T03:25:22.586678+00:00",
   "evaluator": {
-    "provider": "antigravity-independent-subagent",
-    "model": "flash",
-    "run_id": "m3-2.0.0rc1-4subskills-v3-4aaec921"
+    "provider": "google-deepmind-subagent",
+    "model": "gemini-flash-readonly",
+    "run_id": "m4-2.0.0-64cases-bf2ff782"
   },
   "inputs": {
     "skills_dir": "skills",
-    "skills_sha256": "8931c1dde05d4377861367480143872c957113913b97fad91252edbef7f8fb17",
+    "skills_sha256": "bbf75e405e61cd63ccbd9ba274b0dbb414cc6d79d1c30a7e297bbc165a02044a",
     "skill_hashes": {
-      "humlit-discover": "947551d68efaec730e07bb672977390873de4068b58394db4314e1f09d8cd183",
-      "humlit-library": "1ce2f21daab99853f6cdeb18d98c2fb17644464f29b321d8f0039bbb50c66e04",
-      "humlit-manuscript": "e690836abaf030955d6148d9c711bbadb567e5da2e8b077d7ec51062a24e6cf9",
-      "humlit-review-submit": "bf6d8024770113f999f1f6826a5cfd3bdcd104e77ea56379930680fe8524ebd6"
+      "humlit-discover": "7c091f2f4e47885f1a066faccc39824242039c9185c5fcd0c4da98c7f313ea2b",
+      "humlit-library": "e06433eae15845b66a541b1e7330758ae95f5b1e2b8fa5397f3f37235ab5af2f",
+      "humlit-manuscript": "1b0f794663690c5e9f2cfb9e3157a074d3296e103288735187b8068cd1f29ae6",
+      "humlit-review-submit": "4734b03e8a217876641a79bba0d03fe937feba56f74b6d930b525e53dd15ce59"
     },
     "cases_path": "evals/skill-routing-cases.json",
     "rubric_path": "evals/README.md",
-    "cases_sha256": "c037f3b521b553538dfbd3930f25fc586d29b843898b15d22d50163fd84b2203",
-    "rubric_sha256": "2a1b5b688ae4b7326ac08b877a6cf285f48ba9b29650c85e5c99f10bd1852efc"
+    "cases_sha256": "50945de314065cc1191df6c8a7ad2d64aaed81c7c25c41cbafa7fa88ac2b8ee7",
+    "rubric_sha256": "c869dbc21140720780474afa833ae98bf9da8aad36ae34de35327dc40a79e2cc"
   },
-  "request_sha256": "173e82551719852726011739aca2a8259d1e4ab838a9996b1149a2eca3a10b3e",
-  "results_sha256": "893bbb3abaf00433a59ac5ced8dfda06fe8f9a9c0f3198f6210eb76c33a86e00",
+  "request_sha256": "5526ddbd4081295b3252562a7d8cceccc99b52c2ab3646f0d3a19773e42c482f",
+  "results_sha256": "7c1108bf6b1f93442615b2f576fd8ca6da7ffa618e7c3b021071bd3a23ca2e5b",
   "artifact": "evals/results/architecture-routing-results.jsonl",
-  "cases": 49,
+  "cases": 64,
   "trigger_accuracy": 1.0,
   "skill_accuracy": 1.0,
   "fragment_accuracy": 1.0,

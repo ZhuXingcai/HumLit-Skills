@@ -411,3 +411,29 @@ def test_journal_check_exposes_real_cas_warning_and_history(tmp_path, capsys):
     journal_cmd.cmd_journal_check(SimpleNamespace(filepath=str(docx_fp), profile=None, journal_name=hist_name, check_ssot=False, project=None, raw=False))
     j2 = json.loads(capsys.readouterr().out)
     assert j2["venue_index_signals"]["warning_history"] is not None
+
+
+def test_ooxml_audit_scans_header_footer_footnotes_and_endnotes(tmp_path):
+    docx_fp = tmp_path / "parts_leak.docx"
+    doc = Document()
+    doc.add_paragraph("Clean body text.")
+    doc.save(str(docx_fp))
+
+    w_ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    parts = {
+        "word/header1.xml": f"<w:hdr {w_ns}><w:p><w:r><w:t>作者简介：张三，某高校教授</w:t></w:r></w:p></w:hdr>",
+        "word/footer1.xml": f"<w:ftr {w_ns}><w:p><w:r><w:t>国家社会科学基金项目（24BZZ001）资助</w:t></w:r></w:p></w:ftr>",
+        "word/footnotes.xml": f"<w:footnotes {w_ns}><w:footnote w:id=\"1\"><w:p><w:r><w:t>笔者所在的示例大学调研组提供数据</w:t></w:r></w:p></w:footnote></w:footnotes>",
+        "word/endnotes.xml": f"<w:endnotes {w_ns}><w:endnote w:id=\"1\"><w:p><w:r><w:t>特别感谢李四教授的指导</w:t></w:r></w:p></w:endnote></w:endnotes>",
+    }
+    tmp = tmp_path / "parts_leak.tmp.docx"
+    with zipfile.ZipFile(docx_fp, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            zout.writestr(info, zin.read(info.filename))
+        for part_name, xml_text in parts.items():
+            zout.writestr(part_name, xml_text.encode("utf-8"))
+    docx_fp.write_bytes(tmp.read_bytes())
+
+    leaks = ooxml_audit.scan_docx_blind_leaks(docx_fp)
+    found_parts = {lk["part"] for lk in leaks if str(lk.get("type", "")).startswith("ooxml_part_")}
+    assert found_parts == set(parts.keys()), leaks

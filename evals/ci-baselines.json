@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "description": "Monotonic CI invariant floors (M4 2.0.0 baseline). Floors may only increase unless an ADR documents an intentional removal.",
+  "floors": {
+    "min_subskills": 4,
+    "min_tasks": 14,
+    "max_public_commands": 32,
+    "min_capabilities": 19,
+    "min_routing_cases": 64,
+    "min_offline_smoke_chains": 9,
+    "min_adversarial_cases": 18,
+    "min_agent_smoke_scenarios": 6,
+    "min_test_files": 55
+  }
+}

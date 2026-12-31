@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "Official HumLit Skills marketplace for auditable academic research workflows.",
-    "version": "2.0.0-rc.1"
+    "version": "2.0.0"
   },
   "plugins": [
     {
       "name": "humlit",
       "source": "./",
       "description": "Four-stage auditable academic research sub-skills (humlit-discover, humlit-library, humlit-manuscript, humlit-review-submit).",
-      "version": "2.0.0-rc.1",
+      "version": "2.0.0",
       "license": "MIT"
     }
   ]

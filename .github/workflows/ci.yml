@@ -68,6 +68,14 @@ jobs:
       - name: Verify skill architecture and context budget
         run: python scripts/verify_skill_architecture.py
 
+      - name: Verify 5-way invariants, CI floors, and capability matrix
+        run: python scripts/verify_invariants.py --check
+
+      - name: Verify Layer 2 adversarial suite and CLI baseline
+        run: |
+          python scripts/evaluate_adversarial.py validate-suite
+          python scripts/evaluate_adversarial.py run-cli-baseline
+
       - name: Verify release metadata and CLI
         shell: bash
         run: |

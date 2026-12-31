@@ -12,7 +12,7 @@ compatibility: >-
   and read-only Zotero snapshots.
 metadata:
   author: "ZhuXingcai"
-  version: "2.0.0rc1"
+  version: "2.0.0"
   repository: "https://github.com/ZhuXingcai/HumLit-Skills"
   stage: "humlit-library"
   openclaw: '{"requires":{"bins":["humlit"]}}'

@@ -70,7 +70,7 @@ python scripts/evaluate_routing.py verify \
   --provider <provider> --model <model> --run-id <external-run-id> \
   --output evals/results/architecture-independent-summary.json
 
-python scripts/verify_release.py --version 2.0.0rc1 \
+python scripts/verify_release.py --version 2.0.0 \
   --require-independent-routing-eval
 ```
 

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "purpose": "Define what HumLit Skills can complete, under which preconditions, and how each claim is smoke-tested.",
   "maturity_levels": {
     "stable_offline": "Deterministic local capability after locked dependencies are installed.",
@@ -12,7 +12,9 @@
     {
       "id": "public_api_search",
       "maturity": "conditional_live",
-      "commands": ["search"],
+      "commands": [
+        "search"
+      ],
       "when_to_use": [
         "Search scholarly metadata through OpenAlex, Semantic Scholar, arXiv, NSSD, or DBLP.",
         "Use --source api for concurrent aggregation of the five maintained public sources."
@@ -21,28 +23,102 @@
         "Do not use for general web search or non-academic content.",
         "Do not claim exhaustive coverage when any source_statuses entry is error."
       ],
-      "inputs": ["A non-empty scholarly query", "Optional year, author, journal, field, page, and sort filters", "Optional SEMANTIC_SCHOLAR_API_KEY to reduce anonymous rate limits"],
-      "output_contract": ["JSON status/count/results/source_statuses", "Every paper title and identifier comes from the live response", "Network errors are distinct from empty results"],
-      "failure_modes": ["SOURCE_UNAVAILABLE", "SOURCE_HTTP_ERROR", "SOURCE_SCHEMA_ERROR", "PARTIAL_SOURCE_FAILURE", "NO_RESULTS"],
-      "smoke": ["Fixture contracts in tests/test_api_contract_fixtures.py", "Live source probes via scripts/smoke_test.py --mode live"]
+      "inputs": [
+        "A non-empty scholarly query",
+        "Optional year, author, journal, field, page, and sort filters",
+        "Optional SEMANTIC_SCHOLAR_API_KEY to reduce anonymous rate limits"
+      ],
+      "output_contract": [
+        "JSON status/count/results/source_statuses",
+        "Every paper title and identifier comes from the live response",
+        "Network errors are distinct from empty results"
+      ],
+      "failure_modes": [
+        "SOURCE_UNAVAILABLE",
+        "SOURCE_HTTP_ERROR",
+        "SOURCE_SCHEMA_ERROR",
+        "PARTIAL_SOURCE_FAILURE",
+        "NO_RESULTS"
+      ],
+      "smoke": [
+        "Fixture contracts in tests/test_api_contract_fixtures.py",
+        "Live source probes via scripts/smoke_test.py --mode live"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "conditional_live_fixture_only",
+      "known_exclusions": [
+        "不宣称穷尽学科覆盖，遇 source_statuses.error 必须报告缺口",
+        "不替代全文阅读与同行评议"
+      ],
+      "transport_limits": "受上游开放 API 配额、限流与网络策略限制",
+      "maximum_licensed_claim": "可聚合 5 个公开学术源并返回带 source_statuses 的可追溯题录，不保证实时上游全通。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "base_search",
       "maturity": "experimental",
-      "commands": ["search"],
+      "commands": [
+        "search"
+      ],
       "opt_in_only": true,
-      "when_to_use": ["Explicitly requested exploratory search of BASE repositories after warning about reliability."],
-      "when_not_to_use": ["Do not include in --source api/all, automatic fallback, or claims of stable source coverage."],
-      "inputs": ["A non-empty scholarly query", "Explicit --source base"],
-      "output_contract": ["Same search JSON contract, with BASE source_statuses evidence"],
-      "failure_modes": ["SOURCE_UNAVAILABLE", "SOURCE_HTTP_ERROR", "SOURCE_SCHEMA_ERROR", "NO_RESULTS"],
-      "smoke": ["Fixture parser contract only; live reliability is not a release gate"]
+      "when_to_use": [
+        "Explicitly requested exploratory search of BASE repositories after warning about reliability."
+      ],
+      "when_not_to_use": [
+        "Do not include in --source api/all, automatic fallback, or claims of stable source coverage."
+      ],
+      "inputs": [
+        "A non-empty scholarly query",
+        "Explicit --source base"
+      ],
+      "output_contract": [
+        "Same search JSON contract, with BASE source_statuses evidence"
+      ],
+      "failure_modes": [
+        "SOURCE_UNAVAILABLE",
+        "SOURCE_HTTP_ERROR",
+        "SOURCE_SCHEMA_ERROR",
+        "NO_RESULTS"
+      ],
+      "smoke": [
+        "Fixture parser contract only; live reliability is not a release gate"
+      ],
+      "mechanism_status": "experimental",
+      "behavioral_evidence": "conditional_live_fixture_only",
+      "known_exclusions": [
+        "默认不进入 api/all 聚合与自动回退",
+        "不承诺实时可用性"
+      ],
+      "transport_limits": "仅限显式 --source base 且受上游稳定性约束",
+      "maximum_licensed_claim": "仅供显式探索性检索，不作为稳定覆盖承诺。",
+      "measured_snapshot": {
+        "artifact": "tests/test_api_contract_fixtures.py",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "cnki_research",
       "maturity": "conditional_desktop",
-      "commands": ["search", "batch-search", "read-detail", "auth-cnki", "download"],
-      "deprecated_aliases": ["detail", "batch-download"],
+      "commands": [
+        "search",
+        "batch-search",
+        "read-detail",
+        "auth-cnki",
+        "download"
+      ],
+      "deprecated_aliases": [
+        "detail",
+        "batch-download"
+      ],
       "when_to_use": [
         "Search Chinese journals, theses, newspapers, or named core-journal systems unavailable from public APIs.",
         "Retrieve CNKI detail pages or downloads when lawful institutional access is already available."
@@ -52,200 +128,808 @@
         "Do not imply access when check.capabilities.cnki_feasible is false after an authorized retry.",
         "Do not bypass paywalls, authentication, captchas, or CNKI terms."
       ],
-      "inputs": ["Edge or Chrome and a matching driver", "Campus network, institutional VPN, or user-completed CARSI login", "A query, CNKI URL, or prior CNKI session"],
-      "output_contract": ["JSON result plus explicit actual file format for downloads", "Full-text failures degrade to labeled abstract evidence", "Partial batch failures retain per-item errors"],
-      "failure_modes": ["CNKI_UNREACHABLE", "CNKI_AUTH_FAILED", "DRIVER_MISSING", "SANDBOX_BLOCKED", "CNKI_DOWNLOAD_FAILED", "DOWNLOAD_TIMEOUT"],
-      "smoke": ["CNKI DOM and parser fixtures in tests", "Manual desktop canary required for authenticated search/download"]
+      "inputs": [
+        "Edge or Chrome and a matching driver",
+        "Campus network, institutional VPN, or user-completed CARSI login",
+        "A query, CNKI URL, or prior CNKI session"
+      ],
+      "output_contract": [
+        "JSON result plus explicit actual file format for downloads",
+        "Full-text failures degrade to labeled abstract evidence",
+        "Partial batch failures retain per-item errors"
+      ],
+      "failure_modes": [
+        "CNKI_UNREACHABLE",
+        "CNKI_AUTH_FAILED",
+        "DRIVER_MISSING",
+        "SANDBOX_BLOCKED",
+        "CNKI_DOWNLOAD_FAILED",
+        "DOWNLOAD_TIMEOUT"
+      ],
+      "smoke": [
+        "CNKI DOM and parser fixtures in tests",
+        "Manual desktop canary required for authenticated search/download"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "manual_desktop_canary_required",
+      "known_exclusions": [
+        "绝不绕过付费墙、验证码或机构认证",
+        "不把摘要冒充全文"
+      ],
+      "transport_limits": "依赖本地可见桌面浏览器、WebDriver 与合法机构访问权限",
+      "maximum_licensed_claim": "可在合法权限与桌面环境下辅助 CNKI 检索与获取，不做无头或绕墙承诺。",
+      "measured_snapshot": {
+        "artifact": "tests/test_cnki_advanced_contract.py",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "oa_doi_download",
       "maturity": "conditional_live",
-      "commands": ["download"],
-      "when_to_use": ["Resolve and download a legally open PDF from a DOI through Unpaywall or OpenAlex."],
-      "when_not_to_use": ["Do not promise a PDF for closed-access or missing OA records", "Do not treat an HTML landing page as a PDF"],
-      "inputs": ["A DOI", "Optional HUMLIT_MAILTO for Unpaywall", "Writable output directory"],
-      "output_contract": ["Verified %PDF file saved atomically", "JSON path/bytes/url/method", "--link-only returns a link without claiming a downloaded file"],
-      "failure_modes": ["OA_NOT_FOUND", "OA_DOWNLOAD_FAILED", "NO_DOWNLOAD_TARGET"],
-      "smoke": ["Unit download-signature tests", "Live DOI link/download probe via scripts/smoke_test.py --mode live"]
+      "commands": [
+        "download"
+      ],
+      "when_to_use": [
+        "Resolve and download a legally open PDF from a DOI through Unpaywall or OpenAlex."
+      ],
+      "when_not_to_use": [
+        "Do not promise a PDF for closed-access or missing OA records",
+        "Do not treat an HTML landing page as a PDF"
+      ],
+      "inputs": [
+        "A DOI",
+        "Optional HUMLIT_MAILTO for Unpaywall",
+        "Writable output directory"
+      ],
+      "output_contract": [
+        "Verified %PDF file saved atomically",
+        "JSON path/bytes/url/method",
+        "--link-only returns a link without claiming a downloaded file"
+      ],
+      "failure_modes": [
+        "OA_NOT_FOUND",
+        "OA_DOWNLOAD_FAILED",
+        "NO_DOWNLOAD_TARGET"
+      ],
+      "smoke": [
+        "Unit download-signature tests",
+        "Live DOI link/download probe via scripts/smoke_test.py --mode live"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "conditional_live_fixture_only",
+      "known_exclusions": [
+        "不下载闭源付费论文",
+        "拒绝把 HTML 落地页冒充 PDF"
+      ],
+      "transport_limits": "依赖 Unpaywall/OpenAlex 公开记录且流式上限 100 MiB",
+      "maximum_licensed_claim": "仅下载经 %PDF- 魔数验证的合法 OA 文件，失败时如实报错。",
+      "measured_snapshot": {
+        "artifact": "tests/test_oa_download.py",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "citation_network",
       "maturity": "conditional_live",
-      "commands": ["citations"],
-      "when_to_use": ["Trace forward or backward citations for a DOI, arXiv ID, or supported paper URL."],
-      "when_not_to_use": ["Do not infer a complete citation graph when Semantic Scholar lacks the paper or rate-limits the request."],
-      "inputs": ["DOI, arXiv ID, or supported paper URL", "Direction and limit"],
-      "output_contract": ["JSON paper/citing/references with upstream identifiers"],
-      "failure_modes": ["NO_PAPER_ID", "RESOLVE_FAILED", "API_RATE_LIMIT", "SOURCE_UNAVAILABLE"],
-      "smoke": ["Live known-DOI probe via scripts/smoke_test.py --mode live"]
+      "commands": [
+        "citations"
+      ],
+      "when_to_use": [
+        "Trace forward or backward citations for a DOI, arXiv ID, or supported paper URL."
+      ],
+      "when_not_to_use": [
+        "Do not infer a complete citation graph when Semantic Scholar lacks the paper or rate-limits the request."
+      ],
+      "inputs": [
+        "DOI, arXiv ID, or supported paper URL",
+        "Direction and limit"
+      ],
+      "output_contract": [
+        "JSON paper/citing/references with upstream identifiers"
+      ],
+      "failure_modes": [
+        "NO_PAPER_ID",
+        "RESOLVE_FAILED",
+        "API_RATE_LIMIT",
+        "SOURCE_UNAVAILABLE"
+      ],
+      "smoke": [
+        "Live known-DOI probe via scripts/smoke_test.py --mode live"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "conditional_live_fixture_only",
+      "known_exclusions": [
+        "Semantic Scholar 缺录或限流时不推断完整引文网"
+      ],
+      "transport_limits": "受 Semantic Scholar 匿名/API Key 限流配额约束",
+      "maximum_licensed_claim": "返回上游真实前后向引文节点与状态，不承诺全网完整度。",
+      "measured_snapshot": {
+        "artifact": "scripts/smoke_test.py",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "session_analysis",
       "maturity": "stable_offline",
-      "commands": ["trends", "library"],
-      "deprecated_aliases": ["projects"],
-      "when_to_use": ["Inspect a saved research library or compute descriptive year, keyword, citation, and source summaries."],
-      "when_not_to_use": ["Do not interpret descriptive counts as causal trends or field-wide coverage without documenting the search corpus."],
-      "inputs": ["A valid versioned session created by search or import"],
-      "output_contract": ["JSON summaries traceable to the stored records", "Corrupt sessions stop with a backup path instead of becoming an empty library"],
-      "failure_modes": ["NO_SESSION_DATA", "SESSION_CORRUPT"],
-      "smoke": ["research_library chain in scripts/smoke_test.py --mode offline"]
+      "commands": [
+        "trends",
+        "library"
+      ],
+      "deprecated_aliases": [
+        "projects"
+      ],
+      "when_to_use": [
+        "Inspect a saved research library or compute descriptive year, keyword, citation, and source summaries."
+      ],
+      "when_not_to_use": [
+        "Do not interpret descriptive counts as causal trends or field-wide coverage without documenting the search corpus."
+      ],
+      "inputs": [
+        "A valid versioned session created by search or import"
+      ],
+      "output_contract": [
+        "JSON summaries traceable to the stored records",
+        "Corrupt sessions stop with a backup path instead of becoming an empty library"
+      ],
+      "failure_modes": [
+        "NO_SESSION_DATA",
+        "SESSION_CORRUPT"
+      ],
+      "smoke": [
+        "research_library chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "描述统计不代表因果趋势或学科全貌",
+        "损坏 session 不按空库覆盖"
+      ],
+      "transport_limits": "仅反映本地 .humlit/ 已入库文献集合与元数据完整度",
+      "maximum_licensed_claim": "提供可追溯课题底账、LOD 0 快照与描述统计，不做全学科推论。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "evidence_scaffolding",
       "maturity": "agent_assisted",
-      "commands": ["review", "write", "validate", "topics"],
+      "commands": [
+        "review",
+        "write",
+        "validate",
+        "topics"
+      ],
       "human_or_agent_completion_required": true,
-      "when_to_use": ["Build a traceable evidence scaffold, outline, bounded draft, support check, or topic hypothesis from a saved corpus."],
-      "when_not_to_use": ["Do not present generated text as a publication-ready review", "Do not call corpus sparsity a real research gap without broader retrieval and full-text verification", "Do not treat lexical overlap as semantic entailment"],
-      "inputs": ["A session/project library", "A clearly stated topic", "Abstract or full-text evidence for claims that go beyond metadata"],
-      "output_contract": ["Evidence indices and trace_status", "Metadata-only items are labeled for full-text checking", "Drafts and topic suggestions state corpus bounds"],
-      "failure_modes": ["NO_SESSION_DATA", "SESSION_CORRUPT", "AUTHOR_INPUT_NEEDED"],
-      "smoke": ["research_library chain in scripts/smoke_test.py --mode offline"]
+      "when_to_use": [
+        "Build a traceable evidence scaffold, outline, bounded draft, support check, or topic hypothesis from a saved corpus."
+      ],
+      "when_not_to_use": [
+        "Do not present generated text as a publication-ready review",
+        "Do not call corpus sparsity a real research gap without broader retrieval and full-text verification",
+        "Do not treat lexical overlap as semantic entailment"
+      ],
+      "inputs": [
+        "A session/project library",
+        "A clearly stated topic",
+        "Abstract or full-text evidence for claims that go beyond metadata"
+      ],
+      "output_contract": [
+        "Evidence indices and trace_status",
+        "Metadata-only items are labeled for full-text checking",
+        "Drafts and topic suggestions state corpus bounds"
+      ],
+      "failure_modes": [
+        "NO_SESSION_DATA",
+        "SESSION_CORRUPT",
+        "AUTHOR_INPUT_NEEDED"
+      ],
+      "smoke": [
+        "research_library chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不做语义蕴含判定（词项重叠 != 语义支撑）",
+        "不把局部库稀疏宣称为真实研究空白"
+      ],
+      "transport_limits": "受限于已入库摘要/全文完整度，metadata_only 必须显式标红",
+      "maximum_licensed_claim": "生成带证据编号与边界标注的综述脚手架与核查底稿，严禁宣称为出版级全自动综述。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "bibliography",
       "maturity": "stable_offline",
-      "commands": ["cite", "export", "import", "zotero"],
-      "when_to_use": ["Import supported bibliographic records or read-only local Zotero snapshots and deterministically format/export known metadata."],
-      "when_not_to_use": ["Do not invent missing author, year, pages, edition, DOI, archive number, or source container", "Do not claim style compliance for fields absent from the source record", "Never write back to zotero.sqlite"],
-      "inputs": ["Supported NoteExpress, Refworks, BibTeX, read-only local Zotero SQLite snapshot, or a valid session", "Requested citation/export style"],
-      "output_contract": ["JSON or explicitly requested raw text", "Missing metadata remains visibly missing", "Optional Crossref enrichment is not required for base formatting"],
-      "failure_modes": ["IMPORT_PARSE_FAILED", "NO_SESSION_DATA", "UNSUPPORTED_EXPORT_FORMAT", "ZOTERO_DB_NOT_FOUND"],
-      "smoke": ["research_library chain in scripts/smoke_test.py --mode offline"]
+      "commands": [
+        "cite",
+        "export",
+        "import",
+        "zotero"
+      ],
+      "when_to_use": [
+        "Import supported bibliographic records or read-only local Zotero snapshots and deterministically format/export known metadata."
+      ],
+      "when_not_to_use": [
+        "Do not invent missing author, year, pages, edition, DOI, archive number, or source container",
+        "Do not claim style compliance for fields absent from the source record",
+        "Never write back to zotero.sqlite"
+      ],
+      "inputs": [
+        "Supported NoteExpress, Refworks, BibTeX, read-only local Zotero SQLite snapshot, or a valid session",
+        "Requested citation/export style"
+      ],
+      "output_contract": [
+        "JSON or explicitly requested raw text",
+        "Missing metadata remains visibly missing",
+        "Optional Crossref enrichment is not required for base formatting"
+      ],
+      "failure_modes": [
+        "IMPORT_PARSE_FAILED",
+        "NO_SESSION_DATA",
+        "UNSUPPORTED_EXPORT_FORMAT",
+        "ZOTERO_DB_NOT_FOUND"
+      ],
+      "smoke": [
+        "research_library chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "绝不凭记忆补造缺失作者/年份/卷期页码",
+        "绝不写回本机 zotero.sqlite"
+      ],
+      "transport_limits": "离线格式化依赖已有字段完整度；撤稿核查依赖用户提供的离线 CSV",
+      "maximum_licensed_claim": "提供确定性 GB/T 7714/BibTeX/RIS 格式化、只读 Zotero 导入与离线引用守恒审计。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "document_io",
       "maturity": "stable_offline",
-      "commands": ["write-docx", "patch-docx", "read-paper"],
-      "deprecated_aliases": ["pdf-meta"],
-      "when_to_use": ["Read text/docx/pdf text layers with optional TOC/section slicing, create or patch docx, or extract bibliographic metadata from a local PDF."],
-      "when_not_to_use": ["Do not claim scanned PDF images without OCR were read", "Do not claim a patch succeeded when targets are reported not_found", "Do not use pdf-meta as a substitute for reading the paper"],
-      "inputs": ["Existing supported local file", "Patch JSON for patch-docx", "Locked python-docx and pypdf dependencies"],
-      "output_contract": ["JSON artifact paths and operation counts", "Original docx is not overwritten by default", "pdf-meta returns only observed metadata plus optional Crossref data"],
-      "failure_modes": ["FILE_NOT_FOUND", "UNSUPPORTED_FORMAT", "MISSING_DEPENDENCY", "PATCH_PARSE_FAILED", "PDF_READ_FAILED"],
-      "smoke": ["document_io chain in scripts/smoke_test.py --mode offline"]
+      "commands": [
+        "write-docx",
+        "patch-docx",
+        "read-paper"
+      ],
+      "deprecated_aliases": [
+        "pdf-meta"
+      ],
+      "when_to_use": [
+        "Read text/docx/pdf text layers with optional TOC/section slicing, create or patch docx, or extract bibliographic metadata from a local PDF."
+      ],
+      "when_not_to_use": [
+        "Do not claim scanned PDF images without OCR were read",
+        "Do not claim a patch succeeded when targets are reported not_found",
+        "Do not use pdf-meta as a substitute for reading the paper"
+      ],
+      "inputs": [
+        "Existing supported local file",
+        "Patch JSON for patch-docx",
+        "Locked python-docx and pypdf dependencies"
+      ],
+      "output_contract": [
+        "JSON artifact paths and operation counts",
+        "Original docx is not overwritten by default",
+        "pdf-meta returns only observed metadata plus optional Crossref data"
+      ],
+      "failure_modes": [
+        "FILE_NOT_FOUND",
+        "UNSUPPORTED_FORMAT",
+        "MISSING_DEPENDENCY",
+        "PATCH_PARSE_FAILED",
+        "PDF_READ_FAILED"
+      ],
+      "smoke": [
+        "document_io chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不对无文本层扫描 PDF 做 OCR 或臆测全文",
+        "默认保护 Word 动态引文域不被破坏"
+      ],
+      "transport_limits": "仅观测可提取文本层与标准 OOXML 部件，不解析嵌入对象或绘图语义",
+      "maximum_licensed_claim": "提供可观测边界的论文切片读取、安全补丁与 PDF 元数据/文本质量诊断。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "empirical_tables",
       "maturity": "stable_offline",
-      "commands": ["data-table"],
-      "when_to_use": ["Deterministically compute descriptive statistics, correlation matrices with Student-t p-values, regression tables, or benchmark tables from user-supplied CSV/TSV/JSON files."],
-      "when_not_to_use": ["Never fabricate primary data, sample sizes, coefficients, or significance levels"],
-      "inputs": ["User-supplied CSV, TSV, or JSON file"],
-      "output_contract": ["Markdown, LaTeX booktabs, or Word three-line table derived strictly from input values"],
-      "failure_modes": ["FILE_NOT_FOUND", "EMPTY_DATA", "NO_NUMERIC_COLUMNS"],
-      "smoke": ["tests/test_humlit_v11_upgrades.py"]
+      "commands": [
+        "data-table"
+      ],
+      "when_to_use": [
+        "Deterministically compute descriptive statistics, correlation matrices with Student-t p-values, regression tables, or benchmark tables from user-supplied CSV/TSV/JSON files."
+      ],
+      "when_not_to_use": [
+        "Never fabricate primary data, sample sizes, coefficients, or significance levels"
+      ],
+      "inputs": [
+        "User-supplied CSV, TSV, or JSON file"
+      ],
+      "output_contract": [
+        "Markdown, LaTeX booktabs, or Word three-line table derived strictly from input values"
+      ],
+      "failure_modes": [
+        "FILE_NOT_FOUND",
+        "EMPTY_DATA",
+        "NO_NUMERIC_COLUMNS"
+      ],
+      "smoke": [
+        "tests/test_humlit_v11_upgrades.py"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_and_unit_verified",
+      "known_exclusions": [
+        "严禁捏造原始样本或显著性",
+        "正式 CFA/复杂中介需交 R/Mplus 复核"
+      ],
+      "transport_limits": "严格基于用户输入 CSV/TSV/JSON 数值列做确定性计算",
+      "maximum_licensed_claim": "产出确定性三线表、相关/回归与问卷质控基线，不替代专业统计软件终审。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "peer_review_rebuttal",
       "maturity": "agent_assisted",
-      "commands": ["rebuttal"],
+      "commands": [
+        "rebuttal"
+      ],
       "human_or_agent_completion_required": true,
-      "when_to_use": ["Parse reviewer comments into structured items, locate candidate manuscript paragraph anchors, and scaffold a Response Letter plus patch-docx template."],
-      "when_not_to_use": ["Do not treat scaffolded replies as final author-approved scholarly responses"],
-      "inputs": ["Reviewer comments file (.txt/.md/.docx)", "Optional manuscript file (.docx/.md)"],
-      "output_contract": ["Structured comment items, matched anchors, draft Response Letter, and optional patch JSON template"],
-      "failure_modes": ["FILE_NOT_FOUND", "NO_COMMENTS_FOUND"],
-      "smoke": ["tests/test_humlit_v11_upgrades.py"]
+      "when_to_use": [
+        "Parse reviewer comments into structured items, locate candidate manuscript paragraph anchors, and scaffold a Response Letter plus patch-docx template."
+      ],
+      "when_not_to_use": [
+        "Do not treat scaffolded replies as final author-approved scholarly responses"
+      ],
+      "inputs": [
+        "Reviewer comments file (.txt/.md/.docx)",
+        "Optional manuscript file (.docx/.md)"
+      ],
+      "output_contract": [
+        "Structured comment items, matched anchors, draft Response Letter, and optional patch JSON template"
+      ],
+      "failure_modes": [
+        "FILE_NOT_FOUND",
+        "NO_COMMENTS_FOUND"
+      ],
+      "smoke": [
+        "tests/test_humlit_v11_upgrades.py"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不替代作者做出学术回应承诺",
+        "不自动修改原 .docx 稿件"
+      ],
+      "transport_limits": "依赖输入意见文本或 Word 原生 comments.xml 结构完整度",
+      "maximum_licensed_claim": "提供意见拆解、段落锚点与回复函/补丁脚手架，须由作者审核定稿。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "thesis_format",
       "maturity": "stable_offline",
-      "commands": ["format-check", "format-apply"],
-      "deprecated_aliases": ["format-profile"],
-      "when_to_use": ["Turn supplied school/journal rules into a profile, inspect observable formatting, and apply fixable layout rules."],
-      "when_not_to_use": ["Do not claim unknown/unobservable dimensions passed", "Do not invent institution-specific requirements", "Do not auto-create missing scholarly content"],
-      "inputs": ["User-supplied requirements encoded as a validated profile", "Markdown, text, or docx manuscript"],
-      "output_contract": ["issues with severity/fixable and observed/unknown dimensions", "A new formatted docx", "Non-fixable content issues remain explicit"],
-      "failure_modes": ["PROFILE_INVALID", "PROFILE_PARSE_FAILED", "UNSUPPORTED_FORMAT"],
-      "smoke": ["format_and_review chain in scripts/smoke_test.py --mode offline"]
+      "commands": [
+        "format-check",
+        "format-apply"
+      ],
+      "deprecated_aliases": [
+        "format-profile"
+      ],
+      "when_to_use": [
+        "Turn supplied school/journal rules into a profile, inspect observable formatting, and apply fixable layout rules."
+      ],
+      "when_not_to_use": [
+        "Do not claim unknown/unobservable dimensions passed",
+        "Do not invent institution-specific requirements",
+        "Do not auto-create missing scholarly content"
+      ],
+      "inputs": [
+        "User-supplied requirements encoded as a validated profile",
+        "Markdown, text, or docx manuscript"
+      ],
+      "output_contract": [
+        "issues with severity/fixable and observed/unknown dimensions",
+        "A new formatted docx",
+        "Non-fixable content issues remain explicit"
+      ],
+      "failure_modes": [
+        "PROFILE_INVALID",
+        "PROFILE_PARSE_FAILED",
+        "UNSUPPORTED_FORMAT"
+      ],
+      "smoke": [
+        "format_and_review chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不捏造未提供的高校格式规范",
+        "不宣称未观测视觉维度全部合格"
+      ],
+      "transport_limits": "受限于用户 profile 与可解析 OOXML/PDF 文本层",
+      "maximum_licensed_claim": "提供基于显式 profile 的格式检查、渲染 PDF 审计与非破坏性脱敏套用。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "blind_review",
       "maturity": "agent_assisted",
-      "commands": ["review-signals"],
-      "deprecated_aliases": ["review-rubric"],
+      "commands": [
+        "review-signals"
+      ],
+      "deprecated_aliases": [
+        "review-rubric"
+      ],
       "human_or_agent_completion_required": true,
-      "when_to_use": ["Compute auditable readiness signals and conduct a bounded mock review against a stated rubric."],
-      "when_not_to_use": ["Do not represent the result as an official committee decision", "Do not score dimensions whose manuscript evidence was not read", "Do not turn integrity flags into misconduct findings"],
-      "inputs": ["Manuscript", "Default or user-supplied validated rubric", "Agent access to the actual text for qualitative judgments"],
-      "output_contract": ["Deterministic signals plus needs_human_judgment", "Agent report labels evidence gaps and simulation status"],
-      "failure_modes": ["RUBRIC_INVALID", "RUBRIC_PARSE_FAILED", "AUTHOR_INPUT_NEEDED"],
-      "smoke": ["format_and_review chain in scripts/smoke_test.py --mode offline"]
+      "when_to_use": [
+        "Compute auditable readiness signals and conduct a bounded mock review against a stated rubric."
+      ],
+      "when_not_to_use": [
+        "Do not represent the result as an official committee decision",
+        "Do not score dimensions whose manuscript evidence was not read",
+        "Do not turn integrity flags into misconduct findings"
+      ],
+      "inputs": [
+        "Manuscript",
+        "Default or user-supplied validated rubric",
+        "Agent access to the actual text for qualitative judgments"
+      ],
+      "output_contract": [
+        "Deterministic signals plus needs_human_judgment",
+        "Agent report labels evidence gaps and simulation status"
+      ],
+      "failure_modes": [
+        "RUBRIC_INVALID",
+        "RUBRIC_PARSE_FAILED",
+        "AUTHOR_INPUT_NEEDED"
+      ],
+      "smoke": [
+        "format_and_review chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "绝不冒充官方盲审/答辩结论",
+        "不将规则信号定性为学术不端"
+      ],
+      "transport_limits": "确定性信号不代替通读全文后的学术同行评议",
+      "maximum_licensed_claim": "产出可审计的送审就绪度信号与人工复核清单，不做官方录用/答辩预测。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "historical_source_citation",
       "maturity": "stable_offline",
-      "commands": ["cite-source"],
-      "deprecated_aliases": ["cite-source-template"],
-      "when_to_use": ["Format user-supplied ancient book, archive, gazetteer, epigraph, periodical, genealogy, or oral-history metadata."],
-      "when_not_to_use": ["Do not infer missing edition, juan, date, archive, fonds, file number, page, or provenance."],
-      "inputs": ["One or more source records with an explicit source_category"],
-      "output_contract": ["Deterministic footnote and/or GB/T 7714 text", "Per-entry missing-field warnings"],
-      "failure_modes": ["ENTRY_PARSE_FAILED", "EMPTY_ENTRIES", "INVALID_SOURCE_CATEGORY"],
-      "smoke": ["humanities_tools chain in scripts/smoke_test.py --mode offline"]
+      "commands": [
+        "cite-source"
+      ],
+      "deprecated_aliases": [
+        "cite-source-template"
+      ],
+      "when_to_use": [
+        "Format user-supplied ancient book, archive, gazetteer, epigraph, periodical, genealogy, or oral-history metadata."
+      ],
+      "when_not_to_use": [
+        "Do not infer missing edition, juan, date, archive, fonds, file number, page, or provenance."
+      ],
+      "inputs": [
+        "One or more source records with an explicit source_category"
+      ],
+      "output_contract": [
+        "Deterministic footnote and/or GB/T 7714 text",
+        "Per-entry missing-field warnings"
+      ],
+      "failure_modes": [
+        "ENTRY_PARSE_FAILED",
+        "EMPTY_ENTRIES",
+        "INVALID_SOURCE_CATEGORY"
+      ],
+      "smoke": [
+        "humanities_tools chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "绝不推断用户未提供的版本/卷次/全宗/档号"
+      ],
+      "transport_limits": "仅按用户显式字段执行确定性格式化，缺失项必出 warning",
+      "maximum_licensed_claim": "提供七类人文史料脚注与 GB/T 7714 确定性著录，不自动补造史料元数据。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "academic_polishing",
       "maturity": "agent_assisted",
-      "commands": ["polish-signals"],
+      "commands": [
+        "polish-signals"
+      ],
       "human_or_agent_completion_required": true,
-      "when_to_use": ["Locate deterministic Chinese academic-writing signals before a meaning-preserving rewrite."],
-      "when_not_to_use": ["Do not treat signal counts as prose quality scores", "Do not rewrite without checking the author's intended meaning", "Do not claim plagiarism or similarity detection"],
-      "inputs": ["Chinese markdown, text, docx, or stdin"],
-      "output_contract": ["Located warning signals only", "Agent performs and explains any rewrite"],
-      "failure_modes": ["FILE_NOT_FOUND", "UNSUPPORTED_FORMAT", "ENCODING_ERROR"],
-      "smoke": ["humanities_tools chain in scripts/smoke_test.py --mode offline"]
+      "when_to_use": [
+        "Locate deterministic Chinese academic-writing signals before a meaning-preserving rewrite."
+      ],
+      "when_not_to_use": [
+        "Do not treat signal counts as prose quality scores",
+        "Do not rewrite without checking the author's intended meaning",
+        "Do not claim plagiarism or similarity detection"
+      ],
+      "inputs": [
+        "Chinese markdown, text, docx, or stdin"
+      ],
+      "output_contract": [
+        "Located warning signals only",
+        "Agent performs and explains any rewrite"
+      ],
+      "failure_modes": [
+        "FILE_NOT_FOUND",
+        "UNSUPPORTED_FORMAT",
+        "ENCODING_ERROR"
+      ],
+      "smoke": [
+        "humanities_tools chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不提供查重率百分比或降重承诺",
+        "不自动改写破坏作者原意"
+      ],
+      "transport_limits": "仅基于确定性中文表达规则定位可疑片段",
+      "maximum_licensed_claim": "产出带段落定位的中文学术表达诊断信号，保原意改写须由人/Agent 核对。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "journal_preflight",
       "maturity": "stable_offline",
-      "commands": ["journal-check"],
-      "deprecated_aliases": ["journal-profile"],
-      "when_to_use": ["Check observable length, abstract, keyword, reference, and anonymity rules against a supplied journal profile."],
-      "when_not_to_use": ["Do not infer acceptance probability, journal quality, scope fit, or unobserved editorial rules", "Do not delete identity-bearing text without user confirmation"],
-      "inputs": ["Manuscript", "Target journal instructions encoded as a validated profile"],
-      "output_contract": ["Rule issues and located anonymity leaks", "Body-only and total word-count scopes remain distinct"],
-      "failure_modes": ["PROFILE_INVALID", "PROFILE_PARSE_FAILED", "FILE_NOT_FOUND"],
-      "smoke": ["humanities_tools chain in scripts/smoke_test.py --mode offline"]
+      "commands": [
+        "journal-check"
+      ],
+      "deprecated_aliases": [
+        "journal-profile"
+      ],
+      "when_to_use": [
+        "Check observable length, abstract, keyword, reference, and anonymity rules against a supplied journal profile."
+      ],
+      "when_not_to_use": [
+        "Do not infer acceptance probability, journal quality, scope fit, or unobserved editorial rules",
+        "Do not delete identity-bearing text without user confirmation"
+      ],
+      "inputs": [
+        "Manuscript",
+        "Target journal instructions encoded as a validated profile"
+      ],
+      "output_contract": [
+        "Rule issues and located anonymity leaks",
+        "Body-only and total word-count scopes remain distinct"
+      ],
+      "failure_modes": [
+        "PROFILE_INVALID",
+        "PROFILE_PARSE_FAILED",
+        "FILE_NOT_FOUND"
+      ],
+      "smoke": [
+        "humanities_tools chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不预测期刊录用概率或编辑部隐性偏好",
+        "不经确认不自动删改原稿身份信息"
+      ],
+      "transport_limits": "匿名扫描覆盖正文与 OOXML 属性/批注/页眉页脚，但无法识别图片像素内文字",
+      "maximum_licensed_claim": "提供期刊硬性规范、离线核心/预警刊风险信号与多层 OOXML 匿名防泄自查。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "qualitative_coding",
       "maturity": "agent_assisted",
-      "commands": ["qual-code"],
-      "deprecated_aliases": ["qual-codebook-template"],
+      "commands": [
+        "qual-code"
+      ],
+      "deprecated_aliases": [
+        "qual-codebook-template"
+      ],
       "human_or_agent_completion_required": true,
-      "when_to_use": ["Apply an explicit keyword/regex codebook reproducibly and compute paragraph-level co-occurrence."],
-      "when_not_to_use": ["Do not call it semantic open coding, grounded-theory saturation, theme discovery, or causal analysis"],
-      "inputs": ["Text corpus", "Validated codebook with literal keywords and/or regular expressions"],
-      "output_contract": ["Exact matches, locators, frequencies, uncovered paragraphs, and co-occurrence counts"],
-      "failure_modes": ["CODEBOOK_INVALID", "CODEBOOK_PARSE_FAILED", "BAD_PATTERN"],
-      "smoke": ["humanities_tools chain in scripts/smoke_test.py --mode offline"]
+      "when_to_use": [
+        "Apply an explicit keyword/regex codebook reproducibly and compute paragraph-level co-occurrence."
+      ],
+      "when_not_to_use": [
+        "Do not call it semantic open coding, grounded-theory saturation, theme discovery, or causal analysis"
+      ],
+      "inputs": [
+        "Text corpus",
+        "Validated codebook with literal keywords and/or regular expressions"
+      ],
+      "output_contract": [
+        "Exact matches, locators, frequencies, uncovered paragraphs, and co-occurrence counts"
+      ],
+      "failure_modes": [
+        "CODEBOOK_INVALID",
+        "CODEBOOK_PARSE_FAILED",
+        "BAD_PATTERN"
+      ],
+      "smoke": [
+        "humanities_tools chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不冒充语义开放编码、主题发现或理论饱和"
+      ],
+      "transport_limits": "严格执行编码簿字面词与正则确定性命中及段落共现统计",
+      "maximum_licensed_claim": "提供可复现、可审计的关键词/正则命中与共现底稿，不做理论饱和结论。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "theory_framework",
       "maturity": "agent_assisted",
-      "commands": ["theory-match"],
-      "deprecated_aliases": ["theory-catalog"],
+      "commands": [
+        "theory-match"
+      ],
+      "deprecated_aliases": [
+        "theory-catalog"
+      ],
       "human_or_agent_completion_required": true,
-      "when_to_use": ["Retrieve a bounded theory catalog and shortlist candidates by explicit keyword overlap."],
-      "when_not_to_use": ["Do not treat overlap score as theoretical fit, originality, explanatory power, or advisor endorsement", "Do not imply the built-in catalog is exhaustive"],
-      "inputs": ["Research keywords", "Optional discipline and schema-valid custom library"],
-      "output_contract": ["Candidate theories with matched keywords and catalog provenance", "Researcher verifies primary and field-specific literature"],
-      "failure_modes": ["NO_KEYWORDS", "LIBRARY_PARSE_FAILED", "LIBRARY_INVALID"],
-      "smoke": ["humanities_tools chain in scripts/smoke_test.py --mode offline"]
+      "when_to_use": [
+        "Retrieve a bounded theory catalog and shortlist candidates by explicit keyword overlap."
+      ],
+      "when_not_to_use": [
+        "Do not treat overlap score as theoretical fit, originality, explanatory power, or advisor endorsement",
+        "Do not imply the built-in catalog is exhaustive"
+      ],
+      "inputs": [
+        "Research keywords",
+        "Optional discipline and schema-valid custom library"
+      ],
+      "output_contract": [
+        "Candidate theories with matched keywords and catalog provenance",
+        "Researcher verifies primary and field-specific literature"
+      ],
+      "failure_modes": [
+        "NO_KEYWORDS",
+        "LIBRARY_PARSE_FAILED",
+        "LIBRARY_INVALID"
+      ],
+      "smoke": [
+        "humanities_tools chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "不把关键词重叠分当作理论适配度或原创性结论",
+        "内置目录非穷举"
+      ],
+      "transport_limits": "仅基于内置或自定义 JSON 理论库做显式词项匹配",
+      "maximum_licensed_claim": "提供有来源边界的候选理论目录检索与关键词初筛，须回原典核验。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     },
     {
       "id": "operations",
       "maturity": "stable_offline",
-      "commands": ["check", "clean-cache", "workflows"],
-      "when_to_use": ["Inspect local prerequisites, clean derived cache files, or render/execute documented workflow templates."],
-      "when_not_to_use": ["Do not interpret connector_available as a successful live API probe", "Do not execute conditional workflow steps when their prerequisites are unmet"],
-      "inputs": ["Installed locked dependencies", "Workflow variables when executing a template"],
-      "output_contract": ["check separates maturity, connector readiness, and runtime verification", "workflow stops at the first failed step and preserves prior results"],
-      "failure_modes": ["WORKFLOW_NOT_FOUND", "INVALID_VARIABLES", "MISSING_VARIABLES", "REQUIREMENTS_NOT_MET", "WORKFLOW_STEP_FAILED"],
-      "smoke": ["workflow_routing chain in scripts/smoke_test.py --mode offline"]
+      "commands": [
+        "check",
+        "clean-cache",
+        "workflows"
+      ],
+      "when_to_use": [
+        "Inspect local prerequisites, clean derived cache files, or render/execute documented workflow templates."
+      ],
+      "when_not_to_use": [
+        "Do not interpret connector_available as a successful live API probe",
+        "Do not execute conditional workflow steps when their prerequisites are unmet"
+      ],
+      "inputs": [
+        "Installed locked dependencies",
+        "Workflow variables when executing a template"
+      ],
+      "output_contract": [
+        "check separates maturity, connector readiness, and runtime verification",
+        "workflow stops at the first failed step and preserves prior results"
+      ],
+      "failure_modes": [
+        "WORKFLOW_NOT_FOUND",
+        "INVALID_VARIABLES",
+        "MISSING_VARIABLES",
+        "REQUIREMENTS_NOT_MET",
+        "WORKFLOW_STEP_FAILED"
+      ],
+      "smoke": [
+        "workflow_routing chain in scripts/smoke_test.py --mode offline"
+      ],
+      "mechanism_status": "implemented",
+      "behavioral_evidence": "offline_smoke_verified",
+      "known_exclusions": [
+        "连接器存在不等于 live 服务验证通过",
+        "check --fix 不擅自装包或改配置"
+      ],
+      "transport_limits": "受限于本地运行环境与已安装依赖",
+      "maximum_licensed_claim": "提供只读环境自检、安全缓存清理与可 dry-run 预定义工作流。",
+      "measured_snapshot": {
+        "artifact": "evals/results/v2.0.0-e2e-smoke.json",
+        "date": null,
+        "model_family": null,
+        "sample_size": 0,
+        "note": "Offline deterministic checks verified; cross-family LLM judge/ablation scores remain null until externally measured."
+      }
     }
   ]
 }

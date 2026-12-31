@@ -113,6 +113,8 @@ def test_ci_matrix_covers_supported_operating_systems_and_core_checks():
     assert "run: humlit --version" in workflow
     assert "python -m pytest -q" in workflow
     assert "python scripts/verify_skill_architecture.py" in workflow
+    assert "python scripts/verify_invariants.py --check" in workflow
+    assert "python scripts/evaluate_adversarial.py run-cli-baseline" in workflow
     assert "python scripts/verify_release.py --version" in workflow
     assert "--require-independent-routing-eval" in workflow
     assert "python scripts/smoke_test.py --mode offline" in workflow

@@ -1,0 +1,33 @@
+name: Agent Smoke (Layer 3)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-replay-and-trace-redlines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: scripts/requirements-dev.lock
+      - name: Install locked dependencies and HumLit CLI
+        run: |
+          python -m pip install -r scripts/requirements-dev.lock
+          python -m pip install --no-deps .
+      - name: Run Layer 3 offline replay (SC-01..SC-06)
+        run: |
+          python evals/agent_smoke/run_offline_replay.py --output-dir .tmp/agent-smoke
+      - name: Verify 4 Trace Redlines & Zero-Trust Disk Artifacts
+        run: |
+          python scripts/verify_agent_trace.py --run-root .tmp/agent-smoke
+      - name: Run Layer 3 negative & positive pytest suite
+        run: |
+          python -m pytest tests/test_agent_trace_eval.py -q

@@ -33,6 +33,7 @@ scripts/_parse_search.py
 
 # Test artifacts
 .pytest_cache/
+.tmp/
 _test_*.py
 cc-option-smoke.txt
 scripts/test_papers/

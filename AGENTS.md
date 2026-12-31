@@ -43,6 +43,6 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 - 快测：`python -m pytest -m "not slow" {target} -q`
 - 重测：`python -m pytest -q`
-- 门禁：`python -m pytest -q`、`python scripts/generate_skill_index.py --check`、`python scripts/verify_skill_architecture.py`、`python scripts/verify_release.py --version 2.0.0rc1 --require-independent-routing-eval`、`python scripts/smoke_test.py --mode offline`
+- 门禁：`python -m pytest -q`、`python scripts/generate_skill_index.py --check`、`python scripts/verify_skill_architecture.py`、`python scripts/verify_invariants.py --check`、`python scripts/evaluate_adversarial.py run-cli-baseline`、`python scripts/verify_release.py --version 2.0.0 --require-independent-routing-eval`、`python scripts/smoke_test.py --mode offline`
 - 高风险：`src/humlit/core/cnki/driver.py`、`src/humlit/core/search.py`、`src/humlit/core/formatter.py`、`src/humlit/cli/review_cmd.py`、`src/humlit/core/ledger.py`、`src/humlit/core/ooxml_sanitize.py`
 - 禁改：`src/humlit/core/data/venue_index.json.gz`、`.trellis/scripts/`

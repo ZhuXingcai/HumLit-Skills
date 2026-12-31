@@ -505,12 +505,13 @@ Skill 路由按阶段隔离加载：宿主仅加载对应阶段子 Skill（`≤6
 - 从源码构建 wheel。
 - 安装生成的 wheel，而不是依赖源码目录。
 - 验证中文路径、编码、当前目录变化和已安装入口。
-- 49 条路由案例已由独立只读模型评测，触发、子 Skill、fragment、命令或澄清准确率均为 100%。
+- 64 条路由案例已由独立只读模型评测，触发、子 Skill、fragment、命令或澄清准确率均为 100%。
 
-当前版本（`2.0.0rc1`）的离线烟测与路由验证证据：
+当前版本（`2.0.0`）的离线烟测与路由验证证据：
 
-- [`evals/results/v2.0.0rc1-e2e-smoke.json`](evals/results/v2.0.0rc1-e2e-smoke.json)（9 条离线端到端产物链，含兼容别名烟测）
-- [`evals/results/architecture-independent-summary.json`](evals/results/architecture-independent-summary.json)（49 条多子 Skill 路由独立评测）
+- [`evals/results/v2.0.0-e2e-smoke.json`](evals/results/v2.0.0-e2e-smoke.json)（9 条离线端到端产物链，含兼容别名烟测）
+- [`evals/results/architecture-independent-summary.json`](evals/results/architecture-independent-summary.json)（64 条多子 Skill 路由独立评测）
+- [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md)（19 组能力边界与最大可声明上限矩阵）
 - [GitHub Releases](https://github.com/ZhuXingcai/HumLit-Skills/releases)
 
 联网 smoke 的失败可能来自上游限流或网络策略，必须和本地代码回归分开判断。
@@ -545,8 +546,11 @@ python -m pytest -q
 python scripts/generate_skill_index.py --check
 python scripts/verify_skill_architecture.py
 
-# 发布合同
-python scripts/verify_release.py --version 2.0.0rc1 --require-independent-routing-eval
+# 发布合同与三层评测门禁
+python scripts/verify_invariants.py --check
+python scripts/evaluate_adversarial.py validate-suite
+python scripts/evaluate_adversarial.py run-cli-baseline
+python scripts/verify_release.py --version 2.0.0 --require-independent-routing-eval
 
 # 离线端到端产物链（9 链）
 python scripts/smoke_test.py --mode offline

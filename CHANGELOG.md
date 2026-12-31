@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.0
+
+Milestone M4 GA (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/plans/m4-2.0.0-spec.md`):
+
+- **Layer 1 · Routing Expansion, Capability Contract v2 & Invariant Gates**:
+  - Expanded `evals/skill-routing-cases.json` from 49 to 64 cases across all 32 public commands, negative controls, and ambiguous clarification boundaries; verified by independent read-only semantic routing evaluation (`evals/results/architecture-independent-summary.json`).
+  - Upgraded `evals/capability-contract.json` to `schema_version: 2` (`mechanism_status`, `behavioral_evidence`, `known_exclusions`, `transport_limits`, `maximum_licensed_claim`, `measured_snapshot`), auto-generated `docs/CAPABILITY_MATRIX.md`, and added `evals/ci-baselines.json` + `scripts/verify_invariants.py` enforcing 5-way public command lockstep and monotonic CI floors.
+  - Hardened `src/humlit/core/ooxml_audit.py` to scan `word/header*.xml`, `word/footer*.xml`, `word/footnotes.xml`, and `word/endnotes.xml` for anonymity leaks (grant numbers, self-identifying institutions, author info labels, and named acknowledgments).
+- **Layer 2 · 6×18 MIT Chinese/Bilingual Adversarial Eval Suite**:
+  - Added `evals/adversarial/` (18 cases across 6 academic integrity & Chinese blind-review dimensions with reserved `10.99999/humlit.eval.*` DOIs, runtime `.docx` builder, synthetic calibration fixture, and `rubric.json` with 4 Hard Veto redlines).
+  - Added pure-stdlib `scripts/evaluate_adversarial.py` (`validate-suite`, `run-cli-baseline` catching 6/6 deterministic adversarial fixtures with 0 FP on clean control `ADV-18`, `score`, `calibrate-kappa`, `compute_ablation_delta`, `merge_pairwise_swap`, `check_rhetoric_invariance`, `prepare-judge`).
+- **Layer 3 · Isolated Agent Smoke & 4 Trace Redlines (`TR-01..TR-04`)**:
+  - Added `evals/agent_smoke/` (`scenarios.json` `SC-01..SC-06`, isolated harness-only hooks `pre_tool_guard.py`, `post_tool_audit.py`, `stop_delivery_gate.py`, and `run_offline_replay.py`) plus zero-trust `scripts/verify_agent_trace.py` and `.github/workflows/agent-smoke.yml`.
+  - Kept user-facing 6-host plugin manifests free of blocking global `hooks.json` in `2.0.0`.
+
 ## 2.0.0rc1
 
 Milestone M3 (`docs/adr/0002-v2-multihost-thin-harness.md` & `docs/plans/m3-2.0.0rc1-spec.md`):

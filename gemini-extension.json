@@ -1,5 +1,5 @@
 {
   "name": "humlit-skills",
-  "version": "2.0.0-rc.1",
+  "version": "2.0.0",
   "description": "Auditable academic research sub-skills for Gemini CLI (humlit-discover, humlit-library, humlit-manuscript, humlit-review-submit)."
 }

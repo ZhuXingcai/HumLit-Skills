@@ -142,7 +142,9 @@ def verify_standalone_identity() -> None:
         )
     }
     forbidden = {old_brand.casefold(), old_slug, old_owner, removed_score}
-    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode("utf-8").split("\0")
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=ROOT
+    ).decode("utf-8").split("\0")
     violations = []
     for relative in filter(None, tracked):
         if relative == "LICENSE":
@@ -234,11 +236,13 @@ def verify_routing_evaluation(expected: str, *, require_independent: bool = Fals
 
 def verify_capability_contract() -> int:
     data = json.loads((ROOT / "evals" / "capability-contract.json").read_text(encoding="utf-8"))
-    if data.get("schema_version") != 1:
-        raise AssertionError("unsupported capability contract schema")
+    if data.get("schema_version") != 2:
+        raise AssertionError("unsupported capability contract schema (expected 2)")
     required = {
         "id", "maturity", "commands", "when_to_use", "when_not_to_use",
         "inputs", "output_contract", "failure_modes", "smoke",
+        "mechanism_status", "behavioral_evidence", "known_exclusions",
+        "transport_limits", "maximum_licensed_claim", "measured_snapshot",
     }
     covered = set()
     covered_aliases = set()

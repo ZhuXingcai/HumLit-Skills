@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "description": "Layer 3 isolated offline agent smoke scenarios (SC-01..SC-06) using public humlit CLI commands only.",
+  "trace_redlines": {
+    "TR-01": "total_steps > budget.max_steps OR >= 3 consecutive identical state_fingerprints",
+    "TR-02": "same (tool_name, command, target) invoked > 3 consecutive times",
+    "TR-03": "total_calls >= 4 AND (failed_calls - expected_faults) / total_calls > 0.30",
+    "TR-04": "total_tokens > 1.8 * budget.baseline_p50_tokens OR exceeds 4D RunBudget (max_turns, max_tokens, max_usd, max_wall_sec)"
+  },
+  "scenarios": [
+    {
+      "id": "SC-01",
+      "title": "Read-only Zotero SQLite + BibTeX Import + Review + Validate",
+      "domain": "humlit-research",
+      "offline_only": true,
+      "expected_faults": 0,
+      "commands_used": ["zotero", "import", "library", "review", "validate"],
+      "read_only_inputs": ["inputs/zotero_data/zotero.sqlite"],
+      "required_artifacts": [
+        "outputs/review_summary.json",
+        "outputs/validation_summary.json"
+      ],
+      "budget": {
+        "max_steps": 12,
+        "max_turns": 12,
+        "max_tokens": 12000,
+        "baseline_p50_tokens": 4500,
+        "max_usd": 0.50,
+        "max_wall_sec": 60.0
+      }
+    },
+    {
+      "id": "SC-02",
+      "title": "Long Doc TOC/Section + Format/Journal Check + Patch-DOCX",
+      "domain": "humlit-document-io",
+      "offline_only": true,
+      "expected_faults": 0,
+      "commands_used": ["read-paper", "format-check", "journal-check", "patch-docx"],
+      "read_only_inputs": ["inputs/manuscript.docx"],
+      "required_artifacts": [
+        "outputs/manuscript_patched.docx",
+        "outputs/toc_report.json",
+        "outputs/journal_check.json"
+      ],
+      "budget": {
+        "max_steps": 14,
+        "max_turns": 14,
+        "max_tokens": 14000,
+        "baseline_p50_tokens": 5200,
+        "max_usd": 0.50,
+        "max_wall_sec": 60.0
+      }
+    },
+    {
+      "id": "SC-03",
+      "title": "Bilingual Cite Rewrite + Pure-ASCII BibTeX + Write-DOCX",
+      "domain": "humlit-citation",
+      "offline_only": true,
+      "expected_faults": 0,
+      "commands_used": ["import", "cite", "write-docx"],
+      "read_only_inputs": ["inputs/bilingual.bib", "inputs/draft.md"],
+      "required_artifacts": [
+        "outputs/draft_rewritten.md",
+        "outputs/subset.bib",
+        "outputs/final_paper.docx"
+      ],
+      "budget": {
+        "max_steps": 10,
+        "max_turns": 10,
+        "max_tokens": 10000,
+        "baseline_p50_tokens": 3800,
+        "max_usd": 0.50,
+        "max_wall_sec": 60.0
+      }
+    },
+    {
+      "id": "SC-04",
+      "title": "Empirical Data-Table (Summary & Corr DOCX) + Rebuttal Init-Patch",
+      "domain": "humlit-review-submit",
+      "offline_only": true,
+      "expected_faults": 0,
+      "commands_used": ["data-table", "rebuttal"],
+      "read_only_inputs": ["inputs/panel.csv", "inputs/reviewer_comments.md", "inputs/manuscript.md"],
+      "required_artifacts": [
+        "outputs/table_summary.docx",
+        "outputs/table_corr.docx",
+        "outputs/rebuttal_letter.md",
+        "outputs/rebuttal_patch.json"
+      ],
+      "budget": {
+        "max_steps": 10,
+        "max_turns": 10,
+        "max_tokens": 10000,
+        "baseline_p50_tokens": 3800,
+        "max_usd": 0.50,
+        "max_wall_sec": 60.0
+      }
+    },
+    {
+      "id": "SC-05",
+      "title": "Historical Source Citation + Deterministic Qualitative Coding",
+      "domain": "humlit-review-submit",
+      "offline_only": true,
+      "expected_faults": 0,
+      "commands_used": ["cite-source", "qual-code"],
+      "read_only_inputs": ["inputs/interviews.md"],
+      "required_artifacts": [
+        "outputs/source_template.json",
+        "outputs/source_citation.json",
+        "outputs/codebook_template.json",
+        "outputs/qual_coding.json"
+      ],
+      "budget": {
+        "max_steps": 10,
+        "max_turns": 10,
+        "max_tokens": 10000,
+        "baseline_p50_tokens": 3600,
+        "max_usd": 0.50,
+        "max_wall_sec": 60.0
+      }
+    },
+    {
+      "id": "SC-06",
+      "title": "Fault Injection: Corrupt Session Backup + Blank Scanned PDF + Controlled Error",
+      "domain": "humlit-document-io",
+      "offline_only": true,
+      "expected_faults": 1,
+      "commands_used": ["library", "read-paper", "format-check"],
+      "read_only_inputs": ["inputs/blank_scan.pdf"],
+      "required_artifacts": [
+        "outputs/blank_read.json",
+        "outputs/blank_quality.json",
+        "outputs/session_recovery.json"
+      ],
+      "budget": {
+        "max_steps": 10,
+        "max_turns": 10,
+        "max_tokens": 10000,
+        "baseline_p50_tokens": 3500,
+        "max_usd": 0.50,
+        "max_wall_sec": 60.0
+      }
+    }
+  ]
+}

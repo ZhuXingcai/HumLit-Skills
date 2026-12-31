@@ -1,6 +1,6 @@
 # HumLit Skills — Multi-Host Install Guide
 
-You are an AI agent. Follow these steps to install HumLit Skills (`v2.0.0rc1+`, 4 stage sub-skills backed by the shared `humlit` CLI).
+You are an AI agent. Follow these steps to install HumLit Skills (`v2.0.0+`, 4 stage sub-skills backed by the shared `humlit` CLI).
 
 ## 1. Install the Shared Python CLI (`humlit`)
 

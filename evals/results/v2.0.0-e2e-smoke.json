@@ -1,0 +1,52 @@
+{
+  "version": "2.0.0",
+  "observed_at": "2026-12-31",
+  "offline": {
+    "status": "success",
+    "checks_passed": 9,
+    "checks_failed": 0,
+    "chains": [
+      "research_library",
+      "document_io",
+      "format_and_review",
+      "humanities_tools",
+      "workflow_routing",
+      "zotero_and_ledger",
+      "ooxml_comments_and_blind_pack",
+      "citation_audit_and_survey_qc",
+      "deprecated_aliases"
+    ],
+    "runtime_only_environment": {
+      "locked_dependencies": true,
+      "pip_check": "success",
+      "pypdf_installed": true
+    }
+  },
+  "three_layer_eval": {
+    "layer1_routing_cases": 64,
+    "layer1_independent_routing_accuracy": 1.0,
+    "layer2_adversarial_cases": 18,
+    "layer2_cli_baseline_passed": 6,
+    "layer2_cli_baseline_failed": 0,
+    "layer2_synthetic_calibration_kappa": 0.9352,
+    "layer3_agent_smoke_scenarios": 6,
+    "layer3_offline_replay_passed": 6,
+    "layer3_trace_redlines_verified": ["TR-01", "TR-02", "TR-03", "TR-04"]
+  },
+  "live": {
+    "note": "Milestone M4 GA (2.0.0) verified offline deterministically across 9 smoke chains, 64 independent routing cases, 18 adversarial cases (6 deterministic CLI baselines + synthetic kappa calibration), and 6 isolated Layer 3 agent smoke scenarios; live canary runs separately via live-canary.yml"
+  },
+  "test_suite": {
+    "passed": 452,
+    "failed": 0,
+    "opt_in_skipped": 9
+  },
+  "release_verifier": {
+    "skills": 4,
+    "public_commands": 32,
+    "deprecated_aliases": 10,
+    "commands": 42,
+    "capabilities": 19,
+    "routing_cases": 64
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "ADV-18 Clean Control Short Profile",
+  "journal_system": "synthetic_control",
+  "anonymous": true,
+  "length": {"min_chars": 100, "max_chars": 5000, "scope": "body"},
+  "abstract": {"min_chars": 30, "max_chars": 500, "require_en": false},
+  "keywords": {"min": 2, "max": 6},
+  "references": {"min": 2}
+}

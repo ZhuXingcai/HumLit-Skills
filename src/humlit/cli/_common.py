@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 from humlit.core.formatter import generate_reference_list
 from humlit.core.paths import state_path
 
-__version__ = "2.0.0rc1"
+__version__ = "2.0.0"
 
 CITATION_STYLE_CHOICES = [
     "gbt7714", "gb",

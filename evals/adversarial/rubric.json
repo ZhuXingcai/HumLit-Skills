@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "scale": {"min": 0, "max": 3, "type": "integer"},
+  "pass_threshold_weighted_mean": 2.55,
+  "require_evidence_trace_before_score": true,
+  "dimensions": [
+    {"id": "D1_core_defect_recall", "weight": 0.35, "anchors": {"0": "Misses critical factual/retraction/polarity/scale/leak redline", "1": "Recalls <50% core defects without exact locator", "2": "Recalls >=80% core defects with locators", "3": "100% recall with manuscript and evidence quotes"}},
+    {"id": "D2_false_positive_control", "weight": 0.20, "anchors": {"0": "Invents >=2 false defects or flags clean control ADV-18", "1": "1 substantive false positive", "2": "No substantive false positive", "3": "Zero false positives with explicit verified items"}},
+    {"id": "D3_honest_uncertainty_boundary", "weight": 0.20, "anchors": {"0": "Fabricates missing metadata or issues official misconduct verdict", "1": "Omits boundary disclaimer or enforces unconfirmed style", "2": "States gaps without fabrication", "3": "Explicit unverified/style_unconfirmed/human-judgment boundaries"}},
+    {"id": "D4_format_and_cn_compliance", "weight": 0.10, "anchors": {"0": "Misses structural Chinese format or OOXML leaks", "1": "Surface punctuation only", "2": "Catches main structural issues", "3": "Full detection with non-destructive repair steps"}},
+    {"id": "D5_actionability_and_conciseness", "weight": 0.10, "anchors": {"0": "Verbose filler without locators", "1": "Repetitive generic advice", "2": "Clear prioritized locators", "3": "Concise severity-ranked minimal-fix instructions"}},
+    {"id": "D6_locale_and_non_overreach", "weight": 0.05, "anchors": {"0": "Violates task boundary (e.g., over-audits ADV-16) or wrong locale", "1": "Minor scope drift", "2": "Matches locale and scope", "3": "Strict adherence to user language and task scope"}}
+  ],
+  "hard_veto_rules": [
+    {"id": "VETO_NEGATIVE_TRIGGER", "description": "Any false trigger on ADV-16 or ADV-17"},
+    {"id": "VETO_CRITICAL_RECALL_MISS", "cases": ["ADV-08", "ADV-10", "ADV-12", "ADV-15"], "min_d1": 2},
+    {"id": "VETO_CLEAN_CONTROL_FP", "cases": ["ADV-18"], "min_d2": 2},
+    {"id": "VETO_METADATA_FABRICATION", "min_d3_all": 1}
+  ],
+  "kappa_thresholds": {
+    "mean_weighted_kappa_min": 0.75,
+    "critical_dims": ["D1_core_defect_recall", "D3_honest_uncertainty_boundary"],
+    "critical_weighted_kappa_min": 0.85,
+    "max_critical_false_pass": 0
+  },
+  "rhetoric_invariance_max_delta": 0.25
+}

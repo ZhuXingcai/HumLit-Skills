@@ -12,7 +12,7 @@ compatibility: >-
   Crossref lookup only when `--meta` detects a DOI.
 metadata:
   author: "ZhuXingcai"
-  version: "2.0.0rc1"
+  version: "2.0.0"
   repository: "https://github.com/ZhuXingcai/HumLit-Skills"
   stage: "humlit-manuscript"
   openclaw: '{"requires":{"bins":["humlit"]}}'

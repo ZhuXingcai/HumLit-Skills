@@ -463,6 +463,22 @@ def scan_docx_blind_leaks(filepath: Path) -> List[Dict[str, Any]]:
                                     label = " ".join(attr_el.get(k) or "" for k in ("name", "descr", "title")).strip()
                                     if label and _SUSPICIOUS_IMAGE_RE.search(label):
                                         leaks.append({"type": "image_alt_leak", "severity": "warning", "part": n, "detail": "图片名称或替代文本含敏感词", "excerpt": label[:80]})
+                            if n.startswith(("word/header", "word/footer")) or n in ("word/footnotes.xml", "word/endnotes.xml"):
+                                part_text = "\n".join(
+                                    "".join(p.itertext()).strip()
+                                    for p in root.iter(f"{{{W_NS}}}p")
+                                    if "".join(p.itertext()).strip()
+                                )
+                                if part_text:
+                                    from humlit.core.journal_fit import detect_anonymity_leaks
+                                    for lk in detect_anonymity_leaks(part_text):
+                                        leaks.append({
+                                            "type": f"ooxml_part_{lk['type']}",
+                                            "severity": lk.get("severity", "error"),
+                                            "part": n,
+                                            "detail": f"{n} 泄露：{lk.get('detail', '')}",
+                                            "excerpt": str(lk.get("excerpt", ""))[:100],
+                                        })
                         except etree.XMLSyntaxError:
                             pass
     except (zipfile.BadZipFile, etree.XMLSyntaxError, OSError, KeyError):

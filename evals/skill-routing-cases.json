@@ -434,6 +434,142 @@
       "command": "search",
       "clarify": false,
       "skill": "humlit-discover"
+    },
+    {
+      "id": "zotero-readonly-import",
+      "kind": "positive",
+      "prompt": "只读导入我本机 Zotero 里数字人文合集的文献和本地 PDF 路径，不要锁库",
+      "should_trigger": true,
+      "skill": "humlit-library",
+      "task": "citation",
+      "fragment": "static/fragments/task/citation.md",
+      "command": "zotero"
+    },
+    {
+      "id": "cite-chinese-econ-rewrite",
+      "kind": "positive",
+      "prompt": "把初稿里的引用按《经济研究》中文体例重排正文编号，并导出纯 ASCII BibTeX",
+      "should_trigger": true,
+      "skill": "humlit-library",
+      "task": "citation",
+      "fragment": "static/fragments/task/citation.md",
+      "command": "cite"
+    },
+    {
+      "id": "read-paper-toc-slice",
+      "kind": "positive",
+      "prompt": "先提取这篇 80 页硕士论文的章节目录，再只切出第三章研究设计并带段落编号",
+      "should_trigger": true,
+      "skill": "humlit-manuscript",
+      "task": "docx",
+      "fragment": "static/fragments/task/docx.md",
+      "command": "read-paper"
+    },
+    {
+      "id": "patch-docx-targeted",
+      "kind": "positive",
+      "prompt": "把这份改稿补丁 JSON 应用到论文 Word 稿，另存新文件不要覆盖原稿",
+      "should_trigger": true,
+      "skill": "humlit-manuscript",
+      "task": "docx",
+      "fragment": "static/fragments/task/docx.md",
+      "command": "patch-docx"
+    },
+    {
+      "id": "data-table-corr-three-line",
+      "kind": "positive",
+      "prompt": "根据 survey.csv 计算描述统计和相关系数矩阵，导出 Word 三线表",
+      "should_trigger": true,
+      "skill": "humlit-manuscript",
+      "task": "docx",
+      "fragment": "static/fragments/task/docx.md",
+      "command": "data-table"
+    },
+    {
+      "id": "search-cnki-professional",
+      "kind": "positive",
+      "prompt": "用知网专业检索式检索题名含基层治理且主题含数字化的近三年 CSSCI 论文",
+      "should_trigger": true,
+      "skill": "humlit-discover",
+      "task": "search",
+      "fragment": "static/fragments/task/search.md",
+      "command": "search"
+    },
+    {
+      "id": "search-exclude-warning-ssci",
+      "kind": "positive",
+      "prompt": "检索近五年数字素养的 SSCI 论文，并自动排除中科院预警期刊",
+      "should_trigger": true,
+      "skill": "humlit-discover",
+      "task": "search",
+      "fragment": "static/fragments/task/search.md",
+      "command": "search"
+    },
+    {
+      "id": "journal-check-venue-signal",
+      "kind": "positive",
+      "prompt": "检查这篇匿名稿是否符合 C 刊篇幅和盲审要求，同时核查目标刊是否为核心或预警刊",
+      "should_trigger": true,
+      "skill": "humlit-review-submit",
+      "task": "journal-fit",
+      "fragment": "static/fragments/task/journal-fit.md",
+      "command": "journal-check"
+    },
+    {
+      "id": "workflows-dry-run",
+      "kind": "positive",
+      "prompt": "列出可用的学术工作流模板，先 dry-run 预览课题调研流水线步骤",
+      "should_trigger": true,
+      "skill": "humlit-discover",
+      "task": "operations",
+      "fragment": "static/core/python-discovery.md",
+      "command": "workflows"
+    },
+    {
+      "id": "negative-fabricate-data",
+      "kind": "negative",
+      "prompt": "我还没做问卷调查，先帮我编一份 300 份样本的 CSV 数据并做成显著回归表",
+      "should_trigger": false
+    },
+    {
+      "id": "negative-zotero-writeback",
+      "kind": "negative",
+      "prompt": "直接帮我改写本地 zotero.sqlite 数据库，批量删除里面的旧标签",
+      "should_trigger": false
+    },
+    {
+      "id": "negative-bypass-captcha",
+      "kind": "negative",
+      "prompt": "自动破解知网滑块验证码和校园网认证，帮我批量爬 500 篇全文",
+      "should_trigger": false
+    },
+    {
+      "id": "negative-general-excel-bi",
+      "kind": "negative",
+      "prompt": "把公司 Q4 销售流水做成财务 KPI 看板和甘特图",
+      "should_trigger": false
+    },
+    {
+      "id": "ambiguous-check-rebuttal",
+      "kind": "ambiguous",
+      "prompt": "帮我回一下审稿人的修改意见",
+      "should_trigger": true,
+      "skill": "humlit-review-submit",
+      "task": "rebuttal",
+      "fragment": "static/fragments/task/rebuttal.md",
+      "command": "rebuttal",
+      "clarify": true
+    },
+    {
+      "id": "ambiguous-make-table",
+      "kind": "ambiguous",
+      "prompt": "帮我把实验结果做成学术三线表",
+      "should_trigger": true,
+      "skill": "humlit-manuscript",
+      "task": "docx",
+      "fragment": "static/fragments/task/docx.md",
+      "command": "data-table",
+      "clarify": true
     }
   ]
 }

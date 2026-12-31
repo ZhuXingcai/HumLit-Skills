@@ -13,7 +13,7 @@ compatibility: >-
   institutional access.
 metadata:
   author: "ZhuXingcai"
-  version: "2.0.0rc1"
+  version: "2.0.0"
   repository: "https://github.com/ZhuXingcai/HumLit-Skills"
   stage: "humlit-discover"
   openclaw: '{"requires":{"bins":["humlit"]}}'

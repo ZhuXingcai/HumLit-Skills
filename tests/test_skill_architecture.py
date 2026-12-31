@@ -26,10 +26,10 @@ def test_repository_skill_architecture_is_consistent():
     assert report.stats["deprecated_aliases"] == 10
     assert report.stats["total_commands"] == 42
     assert report.stats["capabilities"] == 19
-    assert report.stats["routing_cases"] >= 49
-    assert report.stats["positive_cases"] >= 25
-    assert report.stats["negative_cases"] >= 12
-    assert report.stats["ambiguous_cases"] >= 12
+    assert report.stats["routing_cases"] >= 64
+    assert report.stats["positive_cases"] >= 34
+    assert report.stats["negative_cases"] >= 16
+    assert report.stats["ambiguous_cases"] >= 14
 
 
 def test_evidence_hash_ignores_platform_line_endings(tmp_path):
